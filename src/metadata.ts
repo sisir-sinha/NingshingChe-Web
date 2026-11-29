@@ -32,7 +32,7 @@ export function updateMetadata(view: View, path: string): void {
   meta('meta[name="twitter:image:alt"]', title);
   document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href', url);
   const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
-  const privatePage = /^\/(?:login|register|profile|search)(?:\/|$)/.test(path);
+  const privatePage = /^\/(?:login|register|profile|search|my-dashboard)(?:\/|$)/.test(path);
   if (privatePage) {
     const tag = robots ?? document.head.appendChild(document.createElement('meta'));
     tag.name = 'robots'; tag.content = 'noindex, nofollow';

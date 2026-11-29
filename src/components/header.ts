@@ -205,11 +205,12 @@ function initAccount(): void {
     slot.innerHTML = `<button type="button" class="account__btn" id="account-btn" aria-haspopup="true" aria-expanded="false" aria-controls="account-menu" aria-label="${T.account}: ${esc(user.name)}">${avatar(user)}</button>
       <div class="account__menu" id="account-menu" hidden>
         <div class="account__who">${avatar(user)}<span><strong>${esc(user.name)}</strong><small>${esc(user.email)}</small></span></div>
+        <a href="${B}/my-dashboard"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> ড্যাশবোর্ড</a>
         <a href="${B}/profile"><i class="fa-regular fa-user" aria-hidden="true"></i> ${T.profile}</a>
         <a href="${B}/blog_submission"><i class="fa-solid fa-feather-pointed" aria-hidden="true"></i> ${T.submitArticle}</a>
         <button type="button" data-logout><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> ${T.logout}</button>
       </div>`;
-    drawer.innerHTML = `<a class="nav__user" href="${B}/profile">
+    drawer.innerHTML = `<a class="nav__user" href="${B}/my-dashboard">
         ${avatar(user)}
         <span class="nav__user-text"><strong>${esc(user.name)}</strong><small>${esc(user.email)}</small></span>
         <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>

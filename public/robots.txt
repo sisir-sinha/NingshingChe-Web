@@ -3,6 +3,7 @@ Allow: /
 Disallow: /login
 Disallow: /register
 Disallow: /profile
+Disallow: /my-dashboard
 Disallow: /dashboard/
 
 Sitemap: https://ningshingche.com/sitemap.xml

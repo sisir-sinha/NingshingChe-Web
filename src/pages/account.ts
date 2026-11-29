@@ -323,6 +323,7 @@ export function profilePage(): View {
         <button class="btn btn--primary" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> ${T.saveChanges}</button>
       </form>
       <div class="pill-row">
+        <a class="btn btn--ghost" href="${B}/my-dashboard"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> ড্যাশবোর্ড</a>
         <a class="btn btn--ghost" href="${B}/blog_submission"><i class="fa-solid fa-feather-pointed" aria-hidden="true"></i> ${T.submitArticle}</a>
       </div>
     </section>`,

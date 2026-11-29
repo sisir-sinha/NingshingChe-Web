@@ -16,6 +16,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",
     "@wapplersystems/pdflip": "^0.1.0",
+    "chart.js": "^4.6.2",
     "js-md5": "^0.11.0",
     "pdfjs-dist": "^6.5.438",
     "swiper": "^14.4.0"

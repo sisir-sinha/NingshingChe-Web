@@ -82,6 +82,7 @@ const fixed = [
   page('delete-account', 'Delete Your Ningshing Che Account', 'How to request deletion of your Ningshing Che account and associated personal data.'),
   page('login', 'লগইন', `নিংশিং চে অ্যাকাউন্টে লগইন করুন।`, '', { private: true }),
   page('register', 'নিবন্ধন', `নিংশিং চে অ্যাকাউন্ট তৈরি করুন।`, '', { private: true }),
+  page('my-dashboard', 'ড্যাশবোর্ড', `নিংশিং চে অ্যাকাউন্ট।`, '', { private: true }),
   page('profile', 'প্রোফাইল', `নিংশিং চে অ্যাকাউন্ট।`, '', { private: true }),
   page('search', 'অনুসন্ধান', `নিংশিং চে-তে লেখা খুঁজুন।`, '', { private: true }),
 ];
