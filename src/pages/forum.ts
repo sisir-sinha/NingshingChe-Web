@@ -1,3 +1,4 @@
+import { ensureTerms } from '../terms';
 import { currentUser } from '../auth';
 import { addReply, createTopic, deleteReply, deleteTopic, getForum, getTopic, toggleLike } from '../forum';
 import type { ForumPost, Reply, Topic } from '../forum';
@@ -38,7 +39,7 @@ const badge = (p: ForumPost) => (p.official ? ` <span class="chip chip--official
 /** Shows the database's refusal in plain words instead of failing silently. */
 function fail(err: unknown): void {
   console.error(err);
-  toast(T.errGeneric);
+  toast(err instanceof Error ? err.message : T.errGeneric);
 }
 
 function topicRow(t: Topic): string {
@@ -112,6 +113,7 @@ export async function forumPage({ query }: RouteContext): Promise<View> {
         const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
         submit.disabled = true;
         try {
+          await ensureTerms();
           const id = await createTopic({ title, body, category: String(data.get('category')) });
           toast(T.posted);
           navigate(`${B}/forum/${id}`);
@@ -289,6 +291,7 @@ export async function topicPage({ params }: RouteContext): Promise<View> {
         const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
         submit.disabled = true;
         try {
+          await ensureTerms();
           await addReply(topic.id, prefix + body, parent?.id);
           toast(T.posted);
           reload();

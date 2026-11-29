@@ -207,6 +207,8 @@ function initAccount(): void {
         <div class="account__who">${avatar(user)}<span><strong>${esc(user.name)}</strong><small>${esc(user.email)}</small></span></div>
         <a href="${B}/my-dashboard"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> ড্যাশবোর্ড</a>
         <a href="${B}/profile"><i class="fa-regular fa-user" aria-hidden="true"></i> ${T.profile}</a>
+        <a href="${B}/add-music"><i class="fa-solid fa-music" aria-hidden="true"></i> গান যোগ করুন</a>
+        <a href="${B}/add-book"><i class="fa-solid fa-book" aria-hidden="true"></i> বই যোগ করুন</a>
         <a href="${B}/blog_submission"><i class="fa-solid fa-feather-pointed" aria-hidden="true"></i> ${T.submitArticle}</a>
         <button type="button" data-logout><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> ${T.logout}</button>
       </div>`;

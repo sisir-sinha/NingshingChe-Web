@@ -72,11 +72,11 @@ This may include:
 - Search queries.
 - Forum topics and replies.
 - Comments on articles.
-- Articles, author details, photographs, and files sent through the article submission form.
+- Articles, author details, photographs, music files and PDF books submitted through contribution forms.
 - Support requests.
 - Information submitted through interactive features.
 
-Forum posts, comments, and published articles are public. They are shown to other visitors together with your display name and profile picture.
+Forum posts, comments, published articles, and published songs and books are public. Music and PDF files are uploaded to Satoru, and may be accessible to anyone with their file URL even before review. Profile and cover images are uploaded to ImgBB. Contribution text and metadata are stored in Supabase. They are shown to other visitors together with your display name and profile picture.
 
 Please avoid submitting confidential or sensitive personal information unless a feature specifically requires it.
 

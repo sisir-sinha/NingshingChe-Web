@@ -1,6 +1,7 @@
 import { AuthError, currentUser, login, loginWithGoogle, logout, pictureFromFile, register, updateProfile } from '../auth';
 import type { User } from '../auth';
 import { navigate } from '../router';
+import { sb } from '../supabase';
 import { SITE, T } from '../strings';
 import type { RouteContext, View } from '../types';
 import { B, esc, toast } from '../utils';
@@ -319,6 +320,15 @@ export function profilePage(): View {
         <label class="field"><span>${T.name} <b>*</b></span><input name="name" type="text" required maxlength="80" autocomplete="name" value="${esc(user.name)}"></label>
         <label class="field"><span>${T.email}</span><input type="email" value="${esc(user.email)}" disabled></label>
         ${pictureField(user.picture)}
+        <h3>বিস্তারিত পরিচিতি</h3>
+        <p class="form__hint">বই জমা দেওয়ার আগে নামের প্রথম ও শেষ অংশ, ছবি, পরিচিতি, ফোন, ঠিকানা ও পরিচয় পূর্ণ করুন।</p>
+        <div class="form__row"><label class="field"><span>নামের প্রথম অংশ</span><input name="first_name" maxlength="100" autocomplete="given-name"></label><label class="field"><span>নামের শেষ অংশ</span><input name="last_name" maxlength="100" autocomplete="family-name"></label></div>
+        <label class="field"><span>পরিচয় / পদবি</span><input name="designation" maxlength="200"></label>
+        <label class="field"><span>নিজের সম্পর্কে</span><textarea name="about" maxlength="5000" rows="4"></textarea></label>
+        <div class="form__row"><label class="field"><span>ফোন</span><input name="phone" type="tel" maxlength="100" autocomplete="tel"></label><label class="field"><span>ঠিকানা</span><input name="address" maxlength="500" autocomplete="street-address"></label></div>
+        <div class="form__row"><label class="field"><span>ফেসবুক লিংক</span><input name="facebook_id" type="text" maxlength="2048"></label><label class="field"><span>ওয়েবসাইট</span><input name="website" type="text" maxlength="2048"></label></div>
+        <label class="field"><span>অবস্থান</span><input name="location" maxlength="200"></label>
+        <p class="form__note" data-profile-load role="status">প্রোফাইল তথ্য লোড হচ্ছে…</p>
         <p class="form__note form__note--error" data-form-note role="alert" hidden></p>
         <button class="btn btn--primary" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> ${T.saveChanges}</button>
       </form>
@@ -335,6 +345,17 @@ export function profilePage(): View {
         note.hidden = false;
       };
       const picture = wirePicture(root, showError);
+      const detailFields = ['first_name', 'last_name', 'designation', 'about', 'phone', 'address', 'facebook_id', 'website', 'location'];
+      const loadNote = form.querySelector<HTMLElement>('[data-profile-load]')!;
+      const saveButton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      saveButton.disabled = true;
+      void sb.from('profiles').select(detailFields.join(',')).eq('id', user.id).maybeSingle().then(({ data, error }) => {
+        if (!form.isConnected) return;
+        if (error || !data) { loadNote.textContent = 'বিস্তারিত প্রোফাইল লোড হয়নি। পৃষ্ঠা রিফ্রেশ করে আবার চেষ্টা করুন।'; return; }
+        const profile = data as unknown as Record<string, string | null>;
+        for (const field of detailFields) (form.elements.namedItem(field) as HTMLInputElement | HTMLTextAreaElement).value = profile[field] ?? '';
+        loadNote.hidden = true; saveButton.disabled = false;
+      });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         note.hidden = true;
@@ -343,14 +364,20 @@ export function profilePage(): View {
           return;
         }
         try {
-          const updated = await updateProfile({ name: String(new FormData(form).get('name')), picture: picture() });
+          saveButton.disabled = true;
+          const data = new FormData(form);
+          const updated = await updateProfile({ name: String(data.get('name')), picture: picture() });
+          if (currentUser()?.id !== user.id) throw new Error('অ্যাকাউন্ট পরিবর্তন হয়েছে।');
+          const details = Object.fromEntries(detailFields.map((field) => [field, String(data.get(field) ?? '').trim()]));
+          const saved = await sb.from('profiles').update(details).eq('id', user.id).select('id');
+          if (saved.error || !saved.data?.length) throw new Error('বিস্তারিত প্রোফাইল সংরক্ষণ করা যায়নি।');
           root.querySelector('.profile__name')!.textContent = updated.name;
           const old = root.querySelector('.profile__head .avatar')!;
           old.outerHTML = avatar(updated, 'avatar--xl');
           toast(T.saved);
         } catch (err) {
-          showError(errorText(err));
-        }
+          showError(err instanceof Error && !(err instanceof AuthError) ? err.message : errorText(err));
+        } finally { saveButton.disabled = false; }
       });
     },
   };

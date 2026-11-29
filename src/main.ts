@@ -8,6 +8,7 @@ import { renderFooter } from './components/footer';
 import { renderHeader, syncHeader } from './components/header';
 import { initLogoutButtons, loginPage, profilePage, registerPage } from './pages/account';
 import { articlePage } from './pages/article';
+import { addMediaPage } from './pages/add-media';
 import { userDashboardPage } from './pages/user-dashboard';
 import { authorPage, authorsPage } from './pages/authors';
 import { forumPage, topicPage } from './pages/forum';
@@ -50,6 +51,8 @@ route(/^\/login$/, loginPage);
 route(/^\/register$/, registerPage);
 route(/^\/profile$/, profilePage);
 route(/^\/my-dashboard$/, userDashboardPage);
+route(/^\/add-music$/, () => addMediaPage('music'));
+route(/^\/add-book$/, () => addMediaPage('book'));
 route(/^\/\d{4}\/\d{2}\/.+$/, articlePage); // /2025/06/slug.kehem
 setNotFound(notFoundPage);
 

@@ -91,7 +91,7 @@ export function userDashboardPage(): View {
           ${score.status === 'rejected' || totals.status === 'rejected' || activity.status === 'rejected' ? '<p class="ud-error" role="status">কিছু পরিসংখ্যান এই মুহূর্তে পাওয়া যাচ্ছে না।</p>' : ''}
           <div class="ud-grid">${wrap('গত ৩০ দিনের ভিউ', series.status === 'fulfilled' ? '<div class="ud-chart"><canvas data-chart role="img" aria-label="গত ৩০ দিনের দৈনিক ভিউ"></canvas></div><p class="ud-hint">আপনার প্রকাশিত লেখা, গান ও আলোচনার দৈনিক ভিউ</p>' : failed)}
           ${wrap('ভিউ বিশ্লেষণ', v ? `<div class="ud-breakdown"><p><span>প্রবন্ধ</span><strong>${number(v.article_views)}</strong></p><p><span>গান</span><strong>${number(v.music_views)}</strong></p><p><span>ফোরাম</span><strong>${number(v.forum_views)}</strong></p><p><span>মোট দর্শক</span><strong>${number(v.visitors)}</strong></p><p><span>শুনেছেন (মিনিট)</span><strong>${number(v.minutes_listened)}</strong></p></div>` : failed)}</div>
-          ${wrap('দ্রুত শুরু', `<div class="ud-actions"><a class="btn btn--primary" href="${B}/blog_submission">${icon('fa-pen')} লেখা জমা দিন</a><a class="btn btn--ghost" href="${B}/forum">${icon('fa-comments')} ফোরাম</a><a class="btn btn--ghost" href="${B}/music">${icon('fa-music')} মিউজিক</a><a class="btn btn--ghost" href="${B}/profile">${icon('fa-user')} প্রোফাইল</a></div>`)}`;
+          ${wrap('দ্রুত শুরু', `<div class="ud-actions"><a class="btn btn--primary" href="${B}/blog_submission">${icon('fa-pen')} লেখা জমা দিন</a><a class="btn btn--ghost" href="${B}/add-music">${icon('fa-music')} গান যোগ করুন</a><a class="btn btn--ghost" href="${B}/add-book">${icon('fa-book')} বই যোগ করুন</a><a class="btn btn--ghost" href="${B}/forum">${icon('fa-comments')} ফোরাম</a><a class="btn btn--ghost" href="${B}/music">${icon('fa-music')} মিউজিক</a><a class="btn btn--ghost" href="${B}/profile">${icon('fa-user')} প্রোফাইল</a></div>`)}`;
         if (series.status === 'fulfilled') {
           try {
             const { Chart, LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler } = await import('chart.js');
@@ -103,15 +103,16 @@ export function userDashboardPage(): View {
         }
       }
       async function showContent(g: number) {
-        const [articles, tracks, posts] = await Promise.allSettled([
+        const [articles, tracks, posts, books] = await Promise.allSettled([
           list('submitted_blogs', 'id,user_id,title,content_title,status,created_at,converted_blog_id'),
-          list('music_tracks', 'id,user_id,title,artist,views_count,created_at'), getPosts(),
+          list('music_tracks', 'id,user_id,title,artist,views_count,created_at'), getPosts(), query(sb.rpc('my_reader_books')),
         ]);
         if (!current(g)) return;
         const postList = posts.status === 'fulfilled' ? posts.value : [];
         const articleHtml = articles.status === 'fulfilled' ? articles.value.map((r) => row(r.content_title || r.title || 'লেখা', '', `${r.status || ''} · ${date(r.created_at)}`, postList.find((p) => p.id === r.converted_blog_id)?.path ? `${B}${postList.find((p) => p.id === r.converted_blog_id)!.path}` : '')).join('') || empty : failed;
         const musicHtml = tracks.status === 'fulfilled' ? tracks.value.map((r) => row(r.title, r.artist || '', `${number(r.views_count)} ভিউ · ${date(r.created_at)}`, `${B}/music`)).join('') || empty : failed;
-        panel.innerHTML = wrap('আমার লেখা', articleHtml, `<a href="${B}/blog_submission">নতুন লেখা</a>`) + wrap('আমার গান', musicHtml, `<a href="${B}/music">মিউজিক</a>`) + '<p class="ud-hint">প্রতিটি তালিকায় সাম্প্রতিক ২০০টি দেখানো হয়।</p>';
+        const bookHtml = books.status === 'fulfilled' ? ((books.value as Row[]) || []).map((r) => row(r.title, '', `${r.status || ''} · ${date(r.created_at)}`)).join('') || empty : failed;
+        panel.innerHTML = wrap('আমার লেখা', articleHtml, `<a href="${B}/blog_submission">নতুন লেখা</a>`) + wrap('আমার গান', musicHtml, `<a href="${B}/add-music">নতুন গান</a>`) + wrap('আমার বই', bookHtml, `<a href="${B}/add-book">নতুন বই</a>`) + '<p class="ud-hint">প্রতিটি তালিকায় সাম্প্রতিক ২০০টি দেখানো হয়।</p>';
       }
       async function showComments(g: number) {
         const [items, posts] = await Promise.allSettled([list('comments', 'id,user_id,blog_id,blog_title,content,status,created_at'), getPosts()]);

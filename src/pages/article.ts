@@ -1,3 +1,4 @@
+import { ensureTerms } from '../terms';
 import { currentUser, prefillFromAccount } from '../auth';
 import { biographyHtml, htmlToText } from '../sanitize';
 import { getAuthor, getCategories, getComments, getPostByPath, getPosts, submitComment } from '../api';
@@ -234,6 +235,8 @@ export async function articlePage(ctx: RouteContext): Promise<View> {
         try {
           const me = currentUser();
           if (!me) throw new Error('signed out');
+          await ensureTerms();
+          if (currentUser()?.id !== me.id) throw new Error('অ্যাকাউন্ট পরিবর্তন হয়েছে।');
           await submitComment(post.id, new FormData(form), me);
           form.reset();
           form.classList.remove('was-validated');
@@ -243,7 +246,7 @@ export async function articlePage(ctx: RouteContext): Promise<View> {
         } catch (err) {
           console.error(err);
           note.classList.add('form__note--error');
-          note.textContent = T.commentFailed;
+          note.textContent = err instanceof Error ? err.message : T.commentFailed;
         }
         submit.disabled = false;
       });

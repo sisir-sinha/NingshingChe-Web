@@ -1,3 +1,5 @@
+import { ensureTerms } from '../terms';
+import { navigate } from '../router';
 import { currentUser, prefillFromAccount } from '../auth';
 import { getAuthors, submitArticle } from '../api';
 import { biographyHtml, textToHtml } from '../sanitize';
@@ -83,6 +85,7 @@ export function socialPage(): View {
 }
 
 export function submitPage(): View {
+  if (!currentUser()) { navigate(`${B}/login?next=${encodeURIComponent('/blog_submission')}`, { replace: true }); return { title: SITE.name, html: '' }; }
   return {
     title: `${T.submitArticle} | ${SITE.name}`,
     description: `${T.submitArticle} — ${SITE.description}`,
@@ -108,6 +111,7 @@ export function submitPage(): View {
           <label class="field"><span>আর্টিকলর টাইটেল <b>*</b></span><input name="content_title" type="text" required placeholder="আর্টিকলর টাইটেল লিখিক"></label>
           <label class="field"><span>আর্টিকল <b>*</b></span><textarea name="content" rows="14" required placeholder="নিজর আর্টিকলহান লেখিক ..."></textarea></label>
         </fieldset>
+        <label><input type="checkbox" name="rights" required> লেখাটি জমা ও প্রকাশের অধিকার আমার আছে। *</label>
         <p class="form__note" data-form-note hidden></p>
         <button class="btn btn--primary btn--lg" type="submit"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> আর্টিকল পাঠুইক</button>
       </form>
@@ -130,7 +134,11 @@ export function submitPage(): View {
         note.hidden = false;
         note.classList.remove('form__note--error');
         try {
-          await submitArticle(data, textToHtml(String(data.get('content') ?? '')), currentUser()?.id ?? null);
+          const user = currentUser();
+          if (!user) throw new Error('প্রথমে লগইন করুন।');
+          await ensureTerms();
+          if (currentUser()?.id !== user.id) throw new Error('অ্যাকাউন্ট পরিবর্তন হয়েছে।');
+          await submitArticle(data, textToHtml(String(data.get('content') ?? '')), user.id);
           form.reset();
           form.classList.remove('was-validated');
           prefillFromAccount(root);
@@ -139,7 +147,7 @@ export function submitPage(): View {
         } catch (err) {
           console.error(err);
           note.classList.add('form__note--error');
-          note.textContent = T.articleFailed;
+          note.textContent = err instanceof Error ? err.message : T.articleFailed;
         }
         submit.disabled = false;
       });

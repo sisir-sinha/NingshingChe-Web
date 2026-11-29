@@ -22,5 +22,5 @@ for (const file of files) {
   const ogUrl = html.match(/<meta\s+property="og:url"\s+content="([^"]+)"/i)?.[1];
   assert(canonical && canonical === ogUrl, `${file}: canonical and OG URL differ`);
 }
-for (const path of ['login', 'register', 'profile', 'search', 'my-dashboard']) assert.match(readFileSync(`dist/${path}/index.html`, 'utf8'), /<meta name="robots" content="noindex, nofollow"/);
+for (const path of ['login', 'register', 'profile', 'search', 'my-dashboard', 'add-music', 'add-book', 'blog_submission']) assert.match(readFileSync(`dist/${path}/index.html`, 'utf8'), /<meta name="robots" content="noindex, nofollow"/);
 console.log(`PASS: metadata and canonical tags in ${files.length} generated pages; private routes are noindex.`);
