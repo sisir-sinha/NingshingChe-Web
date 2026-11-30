@@ -59,7 +59,7 @@ export interface Category {
 export interface Comment {
   id: string;
   name: string;
-  address: string;
+  designation: string;
   text: string;
   date: string;
   picture: string;

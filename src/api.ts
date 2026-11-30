@@ -201,10 +201,10 @@ export function pick(posts: Post[], paths: string[]): Post[] {
 
 /** Approved comments on an article, oldest first. */
 export async function getComments(postId: string): Promise<Comment[]> {
-  const list = await rows<{ id: string; name: string; address: string; content: string; created_at: string; avatar_url: string }>(
-    sb.from('comments').select('id,name,address,content,created_at,avatar_url').eq('blog_id', postId).eq('status', 'Publish').order('created_at', { ascending: true }),
+  const list = await rows<{ id: string; name: string; designation: string; content: string; created_at: string; avatar_url: string }>(
+    sb.rpc('public_article_comments', { p_blog_id: postId }),
   );
-  return list.map((c) => ({ id: c.id, name: c.name, address: c.address ?? '', text: c.content, date: dateBn(c.created_at), picture: c.avatar_url ?? '' }));
+  return list.map((c) => ({ id: c.id, name: c.name, designation: c.designation ?? '', text: c.content, date: dateBn(c.created_at), picture: c.avatar_url ?? '' }));
 }
 
 const field = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
@@ -213,13 +213,11 @@ const field = (data: FormData, name: string) => String(data.get(name) ?? '').tri
  * Sends a comment for approval. It appears on the article once an editor publishes it.
  * Only signed-in readers can comment (the database refuses anyone else).
  */
-export async function submitComment(postId: string, data: FormData, user: { id: string; email: string; picture: string }): Promise<void> {
+export async function submitComment(postId: string, data: FormData, user: { id: string; name: string; email: string; picture: string }): Promise<void> {
   const { error } = await sb.from('comments').insert({
     blog_id: postId,
-    name: field(data, 'name'),
-    address: field(data, 'address'),
+    name: user.name,
     email: user.email,
-    phone: field(data, 'phone'),
     content: field(data, 'comment'),
     status: 'Unpublish',
     user_id: user.id,

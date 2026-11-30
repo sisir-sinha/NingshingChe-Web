@@ -1,8 +1,8 @@
 import { ensureTerms } from '../terms';
-import { currentUser, prefillFromAccount } from '../auth';
+import { currentUser, whenProfileReady } from '../auth';
 import { biographyHtml, htmlToText } from '../sanitize';
 import { getAuthor, getCategories, getComments, getPostByPath, getPosts, submitComment } from '../api';
-import { recordView } from '../supabase';
+import { recordView, sb } from '../supabase';
 import type { Comment } from '../types';
 import { avatar } from './account';
 import { chip, media, postCard, shareButtons } from '../components/cards';
@@ -18,7 +18,7 @@ function commentItem(c: Comment): string {
   return `<li class="comment">
     ${avatar({ name: c.name, picture: c.picture })}
     <div class="comment__body">
-      <p class="comment__head"><strong>${esc(c.name)}</strong>${c.address ? ` <span>${esc(c.address)}</span>` : ''} <time>${esc(c.date)}</time></p>
+      <p class="comment__head"><strong>${esc(c.name)}</strong>${c.designation ? ` <span>${esc(c.designation)}</span>` : ''} <time>${esc(c.date)}</time></p>
       <p class="comment__text">${esc(c.text)}</p>
     </div>
   </li>`;
@@ -42,6 +42,12 @@ export async function articlePage(ctx: RouteContext): Promise<View> {
   const popular = posts.filter((p) => p.featured && p.id !== post.id).slice(0, 5);
   const url = location.origin + href(post.path);
   const user = currentUser(); // only signed-in readers can comment
+  let identity = user ? { name: user.name, picture: user.picture, designation: '' } : null;
+  if (user) {
+    await whenProfileReady();
+    const { data } = await sb.from('profiles').select('name,avatar_url,designation').eq('id', user.id).maybeSingle();
+    if (data && identity && currentUser()?.id === user.id) identity = { name: data.name || identity.name, picture: data.avatar_url ?? identity.picture, designation: data.designation || '' };
+  }
 
   const html = `
   <article class="article">
@@ -111,13 +117,9 @@ export async function articlePage(ctx: RouteContext): Promise<View> {
             user
               ? `          <h3 class="comments__form-title">${T.addComment}</h3>
           <form class="form" data-comment-form novalidate>
-            <div class="form__row">
-              <label class="field"><span>নাঙহান <b>*</b></span><input name="name" type="text" required autocomplete="name" placeholder="নিজর নাঙহান লিখিক"></label>
-              <label class="field"><span>ঠিকানাহান <b>*</b></span><input name="address" type="text" required autocomplete="address-level2" placeholder="ঠিকানাহান লিখিক"></label>
-            </div>
-            <div class="form__row">
-              <label class="field"><span>ইমেইল <b>*</b></span><input name="email" type="email" required readonly value="${esc(user?.email ?? '')}"></label>
-              <label class="field"><span>ফোন নম্বর <b>*</b></span><input name="phone" type="tel" required autocomplete="tel" placeholder="নিজর ফোন নম্বরগো বহিক"></label>
+            <div class="comment comment--identity">
+              ${avatar({ name: identity?.name ?? '', picture: identity?.picture ?? '' })}
+              <div class="comment__body"><strong>${esc(identity?.name ?? '')}</strong>${identity?.designation ? `<p>${esc(identity.designation)}</p>` : ''}</div>
             </div>
             <label class="field"><span>মন্তব্য <b>*</b></span><textarea name="comment" rows="5" required placeholder="মন্তব্যহান লেখিক ..."></textarea></label>
             <p class="form__note" data-form-note hidden></p>
@@ -158,7 +160,6 @@ export async function articlePage(ctx: RouteContext): Promise<View> {
     publishedTime: post.iso,
     html,
     mount(root) {
-      prefillFromAccount(root);
       const prose = root.querySelector<HTMLElement>('[data-prose]')!;
 
       // Wide tables scroll inside their own box instead of breaking the page.
@@ -237,10 +238,10 @@ export async function articlePage(ctx: RouteContext): Promise<View> {
           if (!me) throw new Error('signed out');
           await ensureTerms();
           if (currentUser()?.id !== me.id) throw new Error('অ্যাকাউন্ট পরিবর্তন হয়েছে।');
-          await submitComment(post.id, new FormData(form), me);
+          if (me.id !== user?.id) throw new Error('অ্যাকাউন্ট পরিবর্তন হয়েছে।');
+          await submitComment(post.id, new FormData(form), { ...me, name: identity?.name || me.name, picture: identity?.picture ?? me.picture });
           form.reset();
           form.classList.remove('was-validated');
-          prefillFromAccount(form);
           note.textContent = T.commentSent;
           toast(T.commentSent);
         } catch (err) {
