@@ -92,7 +92,7 @@ async function syncProfile(base: User, pictureDeleteUrl: string): Promise<void> 
       await sb.from('profiles').insert({ id: base.id, name, email: base.email, avatar_url: picture, imgbb_delete_url: pictureDeleteUrl });
     }
     if (me?.id === base.id) {
-      me = { ...me, name: name || me.name, picture: picture || me.picture };
+      me = { ...me, name: name || me.name, picture: data ? picture : picture || me.picture };
       emit();
     }
   } catch {
@@ -193,24 +193,37 @@ export function takeNext(): string | null {
   }
 }
 
-/** `picture`: a data: URL for a new picture, '' to remove it, undefined to leave it. */
-export async function updateProfile(changes: { name?: string; picture?: string }): Promise<User> {
+export interface ProfileDetails {
+  first_name: string; last_name: string; about: string; phone: string; address: string;
+  facebook_id: string; designation: string; location: string; website: string;
+  notifications_enabled: boolean;
+}
+
+/** All profile columns are saved in a single database operation. */
+export async function updateProfile(changes: { name: string; picture?: string; details: ProfileDetails }): Promise<User> {
   if (!me) throw new AuthError('bad-credentials');
+  const owner = me;
   await profileReady;
-  const name = changes.name?.trim() || me.name;
-  let picture = me.picture;
+  if (me?.id !== owner.id) throw new Error('অ্যাকাউন্ট পরিবর্তন হয়েছে।');
+  const name = changes.name.trim();
+  let picture = owner.picture;
   let hosted: Hosted | null = null;
   if (changes.picture === '') {
     picture = '';
     hosted = { url: '', deleteUrl: '' };
   } else if (changes.picture?.startsWith('data:image/')) {
-    hosted = await uploadPicture(changes.picture, `avatar-${me.id}`);
+    hosted = await uploadPicture(changes.picture, `avatar-${owner.id}`);
     picture = hosted.url;
   }
-  const { error } = await sb
-    .from('profiles')
-    .upsert({ id: me.id, name, email: me.email, ...(hosted ? { avatar_url: hosted.url, imgbb_delete_url: hosted.deleteUrl } : {}) });
-  if (error) throw new AuthError('network');
+  if (me?.id !== owner.id) throw new Error('অ্যাকাউন্ট পরিবর্তন হয়েছে।');
+  const d = changes.details;
+  const profile_completed = Boolean(d.first_name && d.last_name && picture && d.about && owner.email && d.phone && d.address && d.designation);
+  const { data, error } = await sb.from('profiles').upsert({
+    id: owner.id, name, email: owner.email, ...d, profile_completed,
+    ...(hosted ? { avatar_url: hosted.url, imgbb_delete_url: hosted.deleteUrl } : {}),
+  }).select('id');
+  if (error || !data?.length) throw new Error('প্রোফাইল সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।');
+  if (me?.id !== owner.id) throw new Error('অ্যাকাউন্ট পরিবর্তন হয়েছে।');
   void sb.auth.updateUser({ data: { full_name: name, name, avatar_url: picture } });
   me = { ...me, name, picture };
   emit();
