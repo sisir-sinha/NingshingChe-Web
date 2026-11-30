@@ -14,11 +14,18 @@ import { notFoundPage } from './static';
 
 const SIZES = ['s', 'm', 'l'] as const;
 
+function commentIdentity(name: string, picture: string, designation: string): string {
+  return `<div class="comment__identity">
+    ${avatar({ name, picture })}
+    <strong>${esc(name)}</strong>${designation ? `<span>${esc(designation)}</span>` : ''}
+  </div>`;
+}
+
 function commentItem(c: Comment): string {
   return `<li class="comment">
-    ${avatar({ name: c.name, picture: c.picture })}
+    ${commentIdentity(c.name, c.picture, c.designation)}
     <div class="comment__body">
-      <p class="comment__head"><strong>${esc(c.name)}</strong>${c.designation ? ` <span>${esc(c.designation)}</span>` : ''} <time>${esc(c.date)}</time></p>
+      <p class="comment__head"><time>${esc(c.date)}</time></p>
       <p class="comment__text">${esc(c.text)}</p>
     </div>
   </li>`;
@@ -116,14 +123,13 @@ export async function articlePage(ctx: RouteContext): Promise<View> {
           ${
             user
               ? `          <h3 class="comments__form-title">${T.addComment}</h3>
-          <form class="form" data-comment-form novalidate>
-            <div class="comment comment--identity">
-              ${avatar({ name: identity?.name ?? '', picture: identity?.picture ?? '' })}
-              <div class="comment__body"><strong>${esc(identity?.name ?? '')}</strong>${identity?.designation ? `<p>${esc(identity.designation)}</p>` : ''}</div>
+          <form class="form comment comment--form" data-comment-form novalidate>
+            ${commentIdentity(identity?.name ?? '', identity?.picture ?? '', identity?.designation ?? '')}
+            <div class="comment__body comment__editor">
+              <label class="field"><span>মন্তব্য <b>*</b></span><textarea name="comment" rows="5" required placeholder="মন্তব্যহান লেখিক ..."></textarea></label>
+              <p class="form__note" data-form-note hidden></p>
+              <button class="btn btn--primary" type="submit"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> ${T.addComment}</button>
             </div>
-            <label class="field"><span>মন্তব্য <b>*</b></span><textarea name="comment" rows="5" required placeholder="মন্তব্যহান লেখিক ..."></textarea></label>
-            <p class="form__note" data-form-note hidden></p>
-            <button class="btn btn--primary" type="submit"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> ${T.addComment}</button>
           </form>`
               : `<div class="forum-login">
                   <i class="fa-solid fa-lock" aria-hidden="true"></i>

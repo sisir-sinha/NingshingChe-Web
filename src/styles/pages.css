@@ -1607,16 +1607,42 @@
   list-style: none;
 }
 .comment {
-  display: flex;
+  display: grid;
+  grid-template-columns: clamp(5.25rem, 23%, 8rem) minmax(0, 1fr);
+  align-items: start;
   gap: 0.85rem;
   padding: 1rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
 }
+.comment__identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.comment__identity span:not(.avatar) {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
 .comment__body {
   min-width: 0;
-  flex: 1;
+}
+.comment__editor {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+.comment__editor .field { width: 100%; }
+.comment__editor .form__note { margin: 0; }
+@media (max-width: 480px) {
+  .comment { grid-template-columns: 5rem minmax(0, 1fr); gap: 0.6rem; padding: 0.75rem; }
+  .comment__identity { font-size: 0.85rem; }
 }
 .comment__head {
   display: flex;
