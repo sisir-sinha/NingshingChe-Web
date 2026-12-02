@@ -21,6 +21,20 @@ const SAFE_LINK = /^(https?:|mailto:|tel:|\/(?!\/)|#)/i;
 const SAFE_IMAGE = /^(https?:|data:image\/(png|jpe?g|gif|webp);)/i;
 const SAFE_FRAME = /^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com)\/embed\/[\w-]+/i;
 const ALIGN = /^(left|right|center|justify)$/;
+const SAFE_STYLES = new Set(['text-align', 'width', 'height', 'max-width', 'color', 'background-color', 'font-size', 'font-weight', 'font-style', 'text-decoration', 'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right', 'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right', 'border', 'border-width', 'border-style', 'border-color', 'border-radius', 'line-height', 'letter-spacing', 'vertical-align', 'display']);
+function safeStyles(el: HTMLElement): string {
+  const result: string[] = [];
+  for (const property of Array.from(el.style)) {
+    const value = el.style.getPropertyValue(property).trim();
+    if (SAFE_STYLES.has(property) && /^[a-z0-9#.,%()\s-]+$/i.test(value) && !/(url|var|expression|calc|position|fixed|absolute)/i.test(value) && value.length <= 80) result.push(`${property}:${value}`);
+  }
+  if (!result.some((s) => s.startsWith('text-align:'))) {
+    const attrAlign = (el.getAttribute('align') || '').toLowerCase();
+    const align = ALIGN.test(attrAlign) ? attrAlign : ['center', 'right', 'justify'].find((v) => el.classList.contains(`ql-align-${v}`));
+    if (align && ALIGN.test(align)) result.push(`text-align:${align}`);
+  }
+  return result.join(';');
+}
 
 function clean(node: Element, doc: Document): void {
   for (const child of [...node.childNodes]) {
@@ -48,10 +62,10 @@ function clean(node: Element, doc: Document): void {
       el.replaceWith(...el.childNodes); // keep the text, drop the wrapper
       continue;
     }
-    const align = (el as HTMLElement).style?.textAlign ?? '';
+    const styles = safeStyles(el as HTMLElement);
     const allowed = ATTRS[tag] ?? [];
     for (const attr of [...el.attributes]) if (!allowed.includes(attr.name)) el.removeAttribute(attr.name);
-    if (ALIGN.test(align)) el.setAttribute('style', `text-align:${align}`);
+    if (styles) el.setAttribute('style', styles);
 
     if (tag === 'a') {
       const link = el.getAttribute('href') ?? '';

@@ -12,11 +12,12 @@
         </div>
         <div class="editor-toolbar-extra">
           <button type="button" class="editor-extra-button" data-insert-table title="Insert a 2 × 2 table"><i class="fa-regular fa-table" aria-hidden="true"></i><span>Table</span></button>
+          ${id === 'blog-content' ? '<button type="button" class="editor-extra-button" data-symbol-shortcut title="Special symbols" aria-label="Special symbols">Ω</button>' : ''}
           <button type="button" class="editor-extra-button" data-source-toggle title="Edit sanitized HTML source"><i class="fa-regular fa-code" aria-hidden="true"></i><span>HTML</span></button>
         </div>
         <div class="editor-host-wrap"><div class="editor-host" data-editor-host aria-labelledby="${escapeHTML(id)}-label"></div></div>
         <textarea class="editor-source hidden" data-editor-source spellcheck="false" aria-label="HTML source"></textarea>
-        <div class="editor-footer"><span data-editor-count>0 words</span><span>HTML is sanitized before preview and save</span></div>
+        <div class="editor-footer"><span data-editor-count>0 words</span><span>Safe inline styling is preserved; scripts, style blocks and unsafe CSS are removed</span></div>
         <p class="field-error hidden" data-editor-error role="alert"></p>
       </div>`;
   }
@@ -176,6 +177,7 @@
   }
 
   function mountEditor(root, options = {}) {
+    if (options.preserveHtml && !window.DOMPurify) throw new Error('The HTML safety library could not load. Reconnect and reload before editing; existing content has not been changed.');
     const element = root?.matches?.('[data-rich-editor]') ? root : qs('[data-rich-editor]', root);
     if (!element) throw new Error('Rich text editor element was not found.');
     const host = qs('[data-editor-host]', element);
@@ -296,7 +298,7 @@
       }
     }
 
-    if (window.Quill) {
+    if (window.Quill && !options.preserveHtml) {
       quill = new window.Quill(host, {
         theme: 'snow',
         placeholder: options.placeholder || 'Start writing…',
@@ -356,17 +358,62 @@
       host.dataset.placeholder = options.placeholder || 'Start writing…';
       const toolbar = document.createElement('div');
       toolbar.className = 'fallback-toolbar';
-      toolbar.innerHTML = [
-        ['bold', 'fa-bold', 'Bold'], ['italic', 'fa-italic', 'Italic'],
-        ['underline', 'fa-underline', 'Underline'], ['insertUnorderedList', 'fa-list-ul', 'Bullet list'],
-        ['formatBlock', 'fa-quote-left', 'Blockquote']
-      ].map(([command, icon, label]) => `<button type="button" data-command="${command}" aria-label="${label}" title="${label}"><i class="fa-regular ${icon}" aria-hidden="true"></i></button>`).join('');
+      const commands = [
+        ['bold', 'fa-bold', 'Bold'], ['italic', 'fa-italic', 'Italic'], ['underline', 'fa-underline', 'Underline'],
+        ['insertUnorderedList', 'fa-list-ul', 'Bullet list'], ['insertOrderedList', 'fa-list-ol', 'Numbered list'],
+        ['justifyLeft', 'fa-align-left', 'Align left'], ['justifyCenter', 'fa-align-center', 'Align center'], ['justifyRight', 'fa-align-right', 'Align right'], ['justifyFull', 'fa-align-justify', 'Justify'],
+        ['formatBlock', 'fa-quote-left', 'Blockquote'], ['undo', 'fa-rotate-left', 'Undo'], ['redo', 'fa-rotate-right', 'Redo']
+      ];
+      toolbar.innerHTML = `<select data-heading aria-label="Paragraph style"><option value="p">Paragraph</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="h4">Heading 4</option></select>` + commands.map(([command, icon, label]) => `<button type="button" data-command="${command}" aria-label="${label}" title="${label}"><i class="fa-solid ${icon}" aria-hidden="true"></i></button>`).join('') + `<button type="button" data-editor-link title="Insert link" aria-label="Insert link"><i class="fa-solid fa-link"></i></button>${options.allowImages === false ? '' : '<button type="button" data-editor-image title="Insert image" aria-label="Insert image"><i class="fa-solid fa-image"></i></button><button type="button" data-image-size title="Resize selected image" aria-label="Resize selected image"><i class="fa-solid fa-expand"></i></button>'}`;
       host.before(toolbar);
+      let savedRange = null;
+      let selectedImage = null;
+      const saveRange = () => { const sel = window.getSelection(); if (sel?.rangeCount && host.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange(); };
+      const restoreRange = () => { host.focus(); if (savedRange) { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(savedRange); } };
+      host.addEventListener('keyup', saveRange);
+      host.addEventListener('mouseup', saveRange);
+      host.addEventListener('click', (event) => { if (event.target.tagName === 'IMG') selectedImage = event.target; });
+      toolbar.addEventListener('mousedown', (event) => { if (event.target.closest('button')) event.preventDefault(); });
       qsa('[data-command]', toolbar).forEach((button) => button.addEventListener('click', () => {
-        host.focus();
+        restoreRange();
         document.execCommand(button.dataset.command, false, button.dataset.command === 'formatBlock' ? 'blockquote' : null);
+        saveRange(); host.dispatchEvent(new Event('input'));
       }));
-      host.addEventListener('input', () => { setError(''); updateCount(rawValue()); options.onChange?.(getValue()); });
+      qs('[data-heading]', toolbar).addEventListener('change', (event) => { restoreRange(); document.execCommand('formatBlock', false, event.target.value); saveRange(); host.dispatchEvent(new Event('input')); });
+      qs('[data-editor-link]', toolbar).addEventListener('click', async () => { saveRange(); const url = await requestUrl({ title: 'Insert link', label: 'Destination URL', placeholder: 'https://example.com' }); if (url) { restoreRange(); document.execCommand('createLink', false, url); saveRange(); host.dispatchEvent(new Event('input')); } });
+      qs('[data-editor-image]', toolbar)?.addEventListener('click', async () => {
+        saveRange(); const result = await requestImage(); result.uploads.forEach((media) => registerMedia(media, true));
+        if (!result.media?.url) { options.onMediaChange?.(activeMedia(), inactiveMedia()); return; }
+        registerMedia(result.media, result.media.provider === 'imgbb' && result.uploads.some((item) => item.url === result.media.url));
+        restoreRange(); document.execCommand('insertImage', false, result.media.url); saveRange(); host.dispatchEvent(new Event('input')); options.onMediaChange?.(activeMedia(), inactiveMedia());
+      });
+      qs('[data-image-size]', toolbar)?.addEventListener('click', () => {
+        if (!selectedImage?.isConnected || !host.contains(selectedImage)) { NC.components.toast('Select an image first.', 'warning'); return; }
+        const width = window.prompt('Image width in pixels or percent (for example 320 or 50%)', selectedImage.getAttribute('width') || selectedImage.style.width || '');
+        if (width === null) return;
+        const value = width.trim();
+        if (!value) { selectedImage.removeAttribute('width'); selectedImage.style.removeProperty('width'); }
+        else if (/^\d{1,4}$/.test(value) && Number(value) > 0) { selectedImage.setAttribute('width', value); selectedImage.style.removeProperty('width'); }
+        else if (/^(?:[1-9]\d?|100)%$/.test(value)) { selectedImage.removeAttribute('width'); selectedImage.style.width = value; }
+        else { NC.components.toast('Use a positive pixel value or a percentage from 1% to 100%.', 'warning'); return; }
+        selectedImage.removeAttribute('height'); selectedImage.style.removeProperty('height'); host.dispatchEvent(new Event('input'));
+      });
+      qs('[data-symbol-shortcut]', element)?.addEventListener('click', async () => {
+        if (!sourceMode) saveRange();
+        const symbols = ['☞','☛','»','➨','➜','⟶','➝','⇉','☐','✓','✔','❝','❞','❛','❜','‘','’','•','●','‣','❒','❏','◆','◨','⊳','▶'];
+        const selected = await editorDialog({ title: 'Special symbols', content: `<div class="symbol-grid">${symbols.map((symbol) => `<button type="button" data-symbol="${symbol}" aria-label="Insert ${symbol}">${symbol}</button>`).join('')}</div>`, confirmLabel: 'Close', onMount: (overlay) => { let value = ''; qsa('[data-symbol]', overlay).forEach((button) => button.addEventListener('click', () => { value = button.dataset.symbol; qs('[data-editor-dialog-apply]', overlay).click(); })); return () => value; } });
+        if (!selected) return;
+        if (sourceMode) { source.setRangeText(selected, source.selectionStart, source.selectionEnd, 'end'); source.dispatchEvent(new Event('input')); source.focus(); }
+        else { restoreRange(); document.execCommand('insertText', false, selected); saveRange(); host.dispatchEvent(new Event('input')); }
+      });
+      host.addEventListener('paste', (event) => {
+        const html = event.clipboardData?.getData('text/html');
+        if (!html) return;
+        event.preventDefault();
+        document.execCommand('insertHTML', false, sanitizeHTML(html));
+        host.dispatchEvent(new Event('input'));
+      });
+      host.addEventListener('input', () => { setError(''); updateCount(rawValue()); options.onChange?.(getValue()); options.onMediaChange?.(activeMedia(), inactiveMedia()); });
     }
 
     sourceButton.setAttribute('aria-pressed', 'false');

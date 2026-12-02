@@ -1605,3 +1605,21 @@ html[data-density="compact"] .article-cell > img, html[data-density="compact"] .
   body { background: white; color: black; }
   .surface { border-color: #ddd; box-shadow: none; }
 }
+
+/* Blog tag chips and source-preserving editor controls */
+.tag-editor { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tag-editor-chips { display: contents; }
+.tag-editor .form-input { min-width: 120px; flex: 1 1 140px; }
+.tag-editor-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-subtle); overflow-wrap: anywhere; }
+.tag-editor-chip button { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 1.1rem; }
+.fallback-toolbar { flex-wrap: wrap; }
+.fallback-toolbar select { max-width: 110px; color: var(--foreground); background: var(--input); border: 1px solid var(--border); border-radius: 6px; }
+.editor-fallback img { max-width: 100%; height: auto; cursor: pointer; }
+.editor-fallback table { border-collapse: collapse; }
+.editor-fallback td, .editor-fallback th { border: 1px solid var(--border); padding: 6px; }
+.symbol-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; }
+.symbol-grid button { min-height: 42px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-subtle); color: var(--foreground); font-size: 1.3rem; cursor: pointer; }
+#blog-content .editor-toolbar-extra { position: static; justify-content: flex-end; margin: 0 0 6px; }
+.editor-fallback .ql-align-center { text-align: center; }
+.editor-fallback .ql-align-right { text-align: right; }
+.editor-fallback .ql-align-justify { text-align: justify; }

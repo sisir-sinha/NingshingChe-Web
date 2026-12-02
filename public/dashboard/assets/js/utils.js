@@ -12,11 +12,22 @@
   function sanitizeHTML(value) {
     const html = String(value || '');
     if (window.DOMPurify) {
-      return window.DOMPurify.sanitize(html, {
+      const clean = window.DOMPurify.sanitize(html, {
         USE_PROFILES: { html: true },
         ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i,
-        ADD_ATTR: ['target', 'rel']
+        ADD_ATTR: ['target', 'rel'], FORBID_TAGS: ['style']
       });
+      const doc = new DOMParser().parseFromString(clean, 'text/html');
+      const allowed = new Set(['text-align', 'width', 'height', 'max-width', 'color', 'background-color', 'font-size', 'font-weight', 'font-style', 'text-decoration', 'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right', 'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right', 'border', 'border-width', 'border-style', 'border-color', 'border-radius', 'line-height', 'letter-spacing', 'vertical-align', 'display']);
+      doc.querySelectorAll('[style]').forEach((el) => {
+        const style = el.style; const keep = [];
+        for (const property of [...style]) {
+          const value = style.getPropertyValue(property).trim();
+          if (allowed.has(property) && /^[a-z0-9#.,%()\s-]+$/i.test(value) && !/(url|var|expression|calc|position|fixed|absolute)/i.test(value) && value.length <= 80) keep.push(`${property}:${value}`);
+        }
+        if (keep.length) el.setAttribute('style', keep.join(';')); else el.removeAttribute('style');
+      });
+      return doc.body.innerHTML;
     }
     // Conservative fallback when the CDN is unavailable: show plain text.
     return escapeHTML(html).replace(/\n/g, '<br>');

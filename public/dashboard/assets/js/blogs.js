@@ -284,7 +284,7 @@
             <div class="field"><label class="field-label" for="blog-category">Category <span aria-hidden="true">*</span></label><select class="form-select" id="blog-category" name="category_id" required><option value="">Choose a category</option>${selectOptions(categories, record?.category_id)}</select><p class="field-error hidden" data-field-error="category_id"></p></div>
             <div class="field"><label class="field-label" for="blog-author">Author <span aria-hidden="true">*</span></label><select class="form-select" id="blog-author" name="author_id" required><option value="">Choose an author</option>${selectOptions(authors, record?.author_id)}</select><p class="field-error hidden" data-field-error="author_id"></p></div>
             <div class="field"><label class="field-label" for="blog-issue">নিংশিং চে issue</label><select class="form-select" id="blog-issue" name="issue_year"><option value="">Not part of an annual issue</option>${issueYearChoices(record).map((item) => `<option value="${item.year}" ${item.selected ? 'selected' : ''}>${escapeHTML(item.label)}${item.count ? ` (${item.count})` : ''}</option>`).join('')}<option value="__custom__">Another year…</option></select><input class="form-input mt-2 hidden" id="blog-issue-custom" name="issue_year_custom" inputmode="numeric" placeholder="Year, e.g. 2027 or ২০২৭" maxlength="4"><p class="field-error hidden" data-field-error="issue_year_custom"></p><span class="field-hint">Adds the “নিংশিং চে-YYYY” tag the app and website use for annual issues.</span></div>
-            <div class="field"><label class="field-label" for="blog-tags">Other tags</label><input class="form-input" id="blog-tags" name="tags" value="${escapeHTML(NC.tags.tagsOf(record?.tags || []).filter((tag) => !NC.tags.isIssue(tag)).join(', '))}" placeholder="culture, language, literature" list="blog-tag-suggestions"><datalist id="blog-tag-suggestions">${tagIndex.tags.slice(0, 60).map((tag) => `<option value="${escapeHTML(tag.label)}"></option>`).join('')}</datalist><span class="field-hint">Separate with commas or double spaces.</span></div>
+            <div class="field"><label class="field-label" for="blog-tags">Other tags</label><div class="tag-editor" data-tag-editor><div class="tag-editor-chips" data-tag-chips></div><input class="form-input" id="blog-tags" placeholder="Add a tag" list="blog-tag-suggestions" autocomplete="off"><input type="hidden" name="tags" value="${escapeHTML(NC.tags.tagsOf(record?.tags || []).filter((tag) => !NC.tags.isIssue(tag)).join(', '))}"></div><datalist id="blog-tag-suggestions">${tagIndex.tags.slice(0, 60).map((tag) => `<option value="${escapeHTML(tag.label)}"></option>`).join('')}</datalist><span class="field-hint">Press comma, Enter or Tab to add; Backspace removes the last tag.</span></div>
             <div class="field"><div class="field-heading"><label class="field-label" for="blog-slug">Slug <span aria-hidden="true">*</span></label><button type="button" class="field-action" data-generate-blog-slug><i class="fa-regular fa-wand-magic-sparkles" aria-hidden="true"></i>Generate</button></div><input class="form-input" id="blog-slug" name="slug" value="${escapeHTML(record?.slug || '')}" placeholder="article-url-slug"><div class="slug-feedback" data-slug-feedback></div><p class="field-error hidden" data-field-error="slug"></p></div>
             <fieldset class="field"><legend class="field-label">Homepage placement</legend><div class="check-list"><label class="check-row"><input type="checkbox" name="is_slider" ${record?.is_slider ? 'checked' : ''}><span class="check-control"><i class="fa-solid fa-check" aria-hidden="true"></i></span><span>Hero slider</span></label><label class="check-row"><input type="checkbox" name="is_feature" ${record?.is_feature ? 'checked' : ''}><span class="check-control"><i class="fa-solid fa-check" aria-hidden="true"></i></span><span>Featured article</span></label><label class="check-row"><input type="checkbox" name="is_special_article" ${record?.is_special_article ? 'checked' : ''}><span class="check-control"><i class="fa-solid fa-check" aria-hidden="true"></i></span><span>Special article</span></label></div></fieldset>
           </section>
@@ -331,11 +331,29 @@
     });
     editorController = NC.editor.mountEditor(root.querySelector('#blog-content'), {
       initial: record?.content || '',
+      preserveHtml: true,
       media: Array.isArray(record?.inline_media) ? record.inline_media : [],
       required: true,
       label: 'Article content',
       onChange: updateWordCount
     });
+    const tagInput = form.querySelector('#blog-tags');
+    const tagsHidden = form.elements.tags;
+    const chipBox = form.querySelector('[data-tag-chips]');
+    let tagValues = parseTags(tagsHidden.value);
+    const drawTags = () => {
+      tagsHidden.value = tagValues.join(', ');
+      chipBox.innerHTML = tagValues.map((tag, i) => `<span class="tag-editor-chip">${escapeHTML(tag)}<button type="button" data-remove-tag="${i}" aria-label="Remove ${escapeHTML(tag)}">×</button></span>`).join('');
+    };
+    const addTags = () => { for (const tag of parseTags(tagInput.value)) if (!tagValues.some((item) => item.toLocaleLowerCase() === tag.toLocaleLowerCase()) && tagValues.length < 30) tagValues.push(tag); tagInput.value = ''; drawTags(); };
+    tagInput.addEventListener('keydown', (event) => {
+      if (event.isComposing) return;
+      if (['Enter', ',', 'Tab'].includes(event.key) && tagInput.value.trim()) { if (event.key !== 'Tab') event.preventDefault(); addTags(); }
+      else if (event.key === 'Backspace' && !tagInput.value && tagValues.length) { event.preventDefault(); tagValues.pop(); drawTags(); }
+    });
+    tagInput.addEventListener('input', () => { if (tagInput.value.includes(',')) addTags(); });
+    chipBox.addEventListener('click', (event) => { const button = event.target.closest('[data-remove-tag]'); if (button) { tagValues.splice(Number(button.dataset.removeTag), 1); drawTags(); tagInput.focus(); } });
+    drawTags();
     const title = form.elements.title;
     const slug = form.elements.slug;
     const issueSelect = form.elements.issue_year;
@@ -375,6 +393,7 @@
       type: 'blogs',
       onRecord: ({ payload }) => {
         NC.importer.fillForm(form, payload);
+        tagValues = NC.tags.tagsOf(payload.tags || []).filter((tag) => !NC.tags.isIssue(tag)); drawTags();
         heroUploader.setValue(payload.image || '');
         pdfUploader.setValue({ url: payload.pdf_book_link || '', provider: 'url', file_size_mb: payload.pdf_file_size_mb || 0 });
         editorController.setValue(payload.content || '');
@@ -391,6 +410,7 @@
     }
 
     function collectData(statusOverride) {
+      addTags();
       const data = formData(form);
       const category = categories.find((item) => item.id === data.category_id);
       const author = authors.find((item) => item.id === data.author_id);
