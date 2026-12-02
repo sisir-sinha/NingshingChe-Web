@@ -329,6 +329,9 @@ export function profilePage(): View {
         <div class="form__row"><label class="field"><span>ফেসবুক লিংক</span><input name="facebook_id" type="text" maxlength="2048"></label><label class="field"><span>ওয়েবসাইট</span><input name="website" type="text" maxlength="2048"></label></div>
         <label class="field"><span>অবস্থান</span><input name="location" maxlength="200"></label>
         <label><input name="notifications_enabled" type="checkbox"> বিজ্ঞপ্তি চালু রাখুন</label>
+        <label><input name="public_profile_enabled" type="checkbox"> আমার প্রোফাইল সবার জন্য প্রকাশ করুন</label>
+        <p class="form__hint">প্রকাশ করলে আপনার নাম, ছবি, পরিচয় ও নিজের সম্পর্কে লেখা সবার কাছে দৃশ্যমান হবে। ইমেইল, ফোন ও ঠিকানা প্রকাশ হবে না। নতুন লিংক চালু হতে পরবর্তী সাইট বিল্ড পর্যন্ত সময় লাগতে পারে।</p>
+        <p data-public-profile-link hidden></p>
         <p class="form__note" data-profile-completion role="status"></p>
         <p class="form__note" data-profile-load role="status">প্রোফাইল তথ্য লোড হচ্ছে…</p>
         <p class="form__note form__note--error" data-form-note role="alert" hidden></p>
@@ -351,6 +354,9 @@ export function profilePage(): View {
       const loadNote = form.querySelector<HTMLElement>('[data-profile-load]')!;
       const completion = form.querySelector<HTMLElement>('[data-profile-completion]')!;
       const notifications = form.querySelector<HTMLInputElement>('[name="notifications_enabled"]')!;
+      const publicProfile = form.querySelector<HTMLInputElement>('[name="public_profile_enabled"]')!;
+      const publicLink = form.querySelector<HTMLElement>('[data-public-profile-link]')!;
+      const showPublicLink = (enabled: boolean) => { publicLink.hidden = !enabled; publicLink.innerHTML = enabled ? `<a href="${B}/reader/${encodeURIComponent(user.id)}/">সর্বজনীন প্রোফাইল দেখুন</a>` : ''; };
       const showCompletion = (values: Record<string, string>, hasPicture: boolean) => {
         const missing = [
           ['first_name', 'নামের প্রথম অংশ'], ['last_name', 'নামের শেষ অংশ'], ['about', 'নিজের সম্পর্কে'],
@@ -364,12 +370,14 @@ export function profilePage(): View {
       setEditing(false);
       void (async () => {
         await whenProfileReady();
-        const { data, error } = await sb.from('profiles').select([...detailFields, 'notifications_enabled'].join(',')).eq('id', user.id).maybeSingle();
+        const { data, error } = await sb.from('profiles').select([...detailFields, 'notifications_enabled', 'public_profile_enabled'].join(',')).eq('id', user.id).maybeSingle();
         if (!form.isConnected) return;
         if (error || !data || currentUser()?.id !== user.id) { loadNote.textContent = 'বিস্তারিত প্রোফাইল লোড হয়নি। পৃষ্ঠা রিফ্রেশ করে আবার চেষ্টা করুন।'; return; }
         const profile = data as unknown as Record<string, string | boolean | null>;
         for (const field of detailFields) (form.elements.namedItem(field) as HTMLInputElement | HTMLTextAreaElement).value = String(profile[field] ?? '');
         notifications.checked = profile.notifications_enabled !== false;
+        publicProfile.checked = profile.public_profile_enabled === true;
+        showPublicLink(publicProfile.checked);
         showCompletion(Object.fromEntries(detailFields.map((field) => [field, String(profile[field] ?? '')])), Boolean(user.picture));
         loadNote.hidden = true; setEditing(true);
       })().catch(() => { if (form.isConnected) loadNote.textContent = 'বিস্তারিত প্রোফাইল লোড হয়নি। পৃষ্ঠা রিফ্রেশ করে আবার চেষ্টা করুন।'; });
@@ -385,9 +393,10 @@ export function profilePage(): View {
           setEditing(false);
           if (currentUser()?.id !== user.id) throw new Error('অ্যাকাউন্ট পরিবর্তন হয়েছে।');
           const values = Object.fromEntries(detailFields.map((field) => [field, String(data.get(field) ?? '').trim()]));
-          const details = { ...values, notifications_enabled: notifications.checked } as unknown as ProfileDetails;
+          const details = { ...values, notifications_enabled: notifications.checked, public_profile_enabled: publicProfile.checked } as unknown as ProfileDetails;
           const updated = await updateProfile({ name: String(data.get('name')), picture: picture(), details });
           showCompletion(values, Boolean(updated.picture));
+          showPublicLink(details.public_profile_enabled);
           root.querySelector('.profile__name')!.textContent = updated.name;
           const old = root.querySelector('.profile__head .avatar')!;
           old.outerHTML = avatar(updated, 'avatar--xl');

@@ -139,3 +139,7 @@ Not yet full Android parity: message attachments, article editing and the contri
 ### Reader profile fields
 
 The profile editor reflects the production `profiles` columns: display name, account email (read-only), first and last names, picture (ImgBB), about, phone, address, Facebook ID, designation, location, website and notification preference. ID, timestamps and the ImgBB deletion URL are managed by the system rather than entered manually. `profile_completed` is calculated on save from first and last names, picture, email, about, phone, address and designation; the remaining fields are optional. All profile values are saved together in one Supabase operation under the reader's own RLS policy.
+
+### Public reader profiles and messages
+
+Editorial users with Registered Users permission can open a conversation directly from the Users list or a reader's detail view. Messages use the existing private `admin_messages` thread in the reader dashboard. Readers may opt in from their profile to publish their display name, photo, designation and biography; email, telephone and address are not public. Public profiles are off by default. Opting out immediately stops the profile API returning those details. Public profile pages are noindex and use generic static social metadata to avoid retaining personal information after opt-out. GitHub Pages static paths are created at build time, so a newly enabled profile link may not work on a direct visit until the next (daily) build. Existing published paths show a not-found page once disabled.

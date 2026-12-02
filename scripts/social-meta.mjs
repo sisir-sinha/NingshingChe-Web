@@ -89,13 +89,15 @@ const fixed = [
   page('search', 'অনুসন্ধান', `নিংশিং চে-তে লেখা খুঁজুন।`, '', { private: true }),
 ];
 try {
-  const [blogs, authors, categories, books, discussions] = await Promise.all([
+  const [blogs, authors, categories, books, discussions, readers] = await Promise.all([
     rows('blogs?select=title,slug,image,seo_description,sub_title,content,published_date,created_at,author_name,category_title,tags&status=eq.Publish&order=published_date.desc'),
     rows('authors?select=title,description,image,designation'), rows('categories?select=title'),
     rows('pdf_books?select=id,title,image,book_published_date&order=book_published_date.desc'),
     rows('forum_discussions?select=id,title,body,cover_image_url&status=eq.Publish'),
+    rows('rpc/public_reader_profiles?select=id'),
   ]);
   const pages = [...fixed];
+  for (const reader of readers) if (/^[0-9a-f-]{36}$/i.test(reader.id)) pages.push(page(`reader/${reader.id}`, 'পাঠকের প্রোফাইল', `নিংশিং চে পাঠকের প্রোফাইল`, '', { private: true }));
   for (const b of blogs) {
     const day = String(b.published_date || b.created_at || '').slice(0, 10);
     const slug = String(b.slug || '').normalize('NFC').trim();

@@ -438,12 +438,14 @@
           <button type="button" class="btn btn-secondary" data-jump="ru-articles">Articles</button>
           <button type="button" class="btn btn-secondary" data-jump="ru-music">Music</button>
           <button type="button" class="btn btn-secondary" data-jump="ru-comments">Comments</button>
-          <button type="button" class="btn btn-secondary" data-jump="ru-messages">Messages</button>
+          <button type="button" class="btn btn-secondary" data-message-user>Message user</button>
+          ${user.public_profile_enabled ? `<a class="btn btn-secondary" target="_blank" rel="noopener" href="/reader/${encodeURIComponent(user.id)}/">Public profile</a>` : '<span class="text-muted-foreground">Public profile not enabled</span>'}
           <button type="button" class="btn btn-primary" data-jump="ru-notifications">Send notification</button>
           <button type="button" class="btn btn-secondary" data-jump="ru-contributors">সেরা অবদানকারী</button>
         </div>`,
       footer: '<button type="button" class="btn btn-secondary" data-modal-close>Close</button>',
       onOpen: (modalRoot) => {
+        modalRoot.querySelector('[data-message-user]')?.addEventListener('click', () => { NC.components.closeModal(); openChat(user.id); });
         modalRoot.querySelectorAll('[data-jump]').forEach((button) => button.addEventListener('click', () => {
           NC.components.closeModal();
           routeTo(button.dataset.jump, { id: user.id });
@@ -472,12 +474,12 @@
           <td data-label="Profile">${NC.components.statusBadge(user.profile_completed ? 'Complete' : 'Incomplete')}</td>
           <td data-label="App data"><small>${relatedArticles(user).length} articles · ${relatedTracks(user).length} songs · ${relatedComments(user).length} comments</small></td>
           <td data-label="Joined">${escapeHTML(formatDateTime(user.created_at))}</td>
-          <td data-label="Actions" class="text-right">${NC.components.rowActions([{ action: 'view', id: user.id, label: 'Open user', icon: 'fa-eye' }])}</td>
+          <td data-label="Actions" class="text-right">${NC.components.rowActions([{ action: 'view', id: user.id, label: 'Open user', icon: 'fa-eye' }, { action: 'message', id: user.id, label: 'Message user', icon: 'fa-envelope' }])}</td>
         </tr>`).join('')
       })}${NC.components.pagination({ page: state.page, pageSize: state.pageSize, total })}`;
       content.querySelectorAll('[data-action]').forEach((button) => {
         const user = userById(button.dataset.id);
-        if (user) button.addEventListener('click', () => openUser(user));
+        if (user) button.addEventListener('click', () => button.dataset.action === 'message' ? openChat(user.id) : openUser(user));
       });
       NC.crud.bindPagination(root, state, renderList);
       NC.crud.bindSort(root, state, renderList);
@@ -1555,8 +1557,10 @@
         if (!tab || tab.sending) return;
         tab.sending = true;
         renderChatDock();
+        let sent = false;
         try {
           await sendAdminReply(userId, body);
+          sent = true;
           NC.components.toast('Reply sent to the user’s Admin Message tab.', 'success');
           await loadCache();
         } catch (error) {
@@ -1565,6 +1569,10 @@
         } finally {
           if (chatTabs.has(userId)) chatTabs.get(userId).sending = false;
           renderChatDock();
+          if (!sent) {
+            const input = [...dock.querySelectorAll('[data-ru-chat-form]')].find((item) => item.dataset.ruChatForm === userId)?.querySelector('textarea');
+            if (input) input.value = body;
+          }
         }
       });
     });

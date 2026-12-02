@@ -196,7 +196,7 @@ export function takeNext(): string | null {
 export interface ProfileDetails {
   first_name: string; last_name: string; about: string; phone: string; address: string;
   facebook_id: string; designation: string; location: string; website: string;
-  notifications_enabled: boolean;
+  notifications_enabled: boolean; public_profile_enabled: boolean;
 }
 
 /** All profile columns are saved in a single database operation. */
