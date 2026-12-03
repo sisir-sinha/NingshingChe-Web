@@ -61,6 +61,14 @@ interface BlogRow {
   sub_title: string;
 }
 
+interface ReaderArticle { id: string; title: string; content_title: string; thumbnail: string; writer_name: string; created_at: string; reviewed_at: string | null; category_title: string; tags: string[] | null; is_feature: boolean; is_slider: boolean; is_special_article: boolean; seo_description: string; }
+const READER_COLUMNS = 'id,title,content_title,thumbnail,writer_name,created_at,reviewed_at,category_title,tags,is_feature,is_slider,is_special_article,seo_description';
+function readerPost(r: ReaderArticle): Post {
+  const iso = (r.reviewed_at || r.created_at || '').slice(0, 10);
+  flags.set(r.id, { slider: Boolean(r.is_slider), special: Boolean(r.is_special_article) });
+  return { id: r.id, path: `/reader-article/${r.id}`, title: r.title, category: nfc(r.category_title || ''), date: dateBn(iso), iso, author: nfc(r.writer_name), tags: (r.tags || []).map(nfc), image: r.thumbnail || '', excerpt: r.seo_description || r.content_title || '', featured: Boolean(r.is_feature), minutes: 1 };
+}
+
 interface Flags {
   slider: boolean;
   special: boolean;
@@ -93,10 +101,11 @@ function toPost(b: BlogRow): Post {
 /** Every published article, newest first (without the article body). */
 export const getPosts = () =>
   once('posts', async () => {
-    const list = await rows<BlogRow>(
-      sb.from('blogs').select(BLOG_COLUMNS).eq('status', 'Publish').order('published_date', { ascending: false }).order('created_at', { ascending: false }),
-    );
-    return list.map(toPost);
+    const [list, readers] = await Promise.all([
+      rows<BlogRow>(sb.from('blogs').select(BLOG_COLUMNS).eq('status', 'Publish').order('published_date', { ascending: false }).order('created_at', { ascending: false })),
+      rows<ReaderArticle>(sb.rpc('published_reader_articles').select(READER_COLUMNS)),
+    ]);
+    return [...list.map(toPost), ...readers.map(readerPost)].sort((a, b) => b.iso.localeCompare(a.iso));
   });
 
 export async function getPostByPath(path: string): Promise<PostDetail | null> {
@@ -109,7 +118,7 @@ export async function getPostByPath(path: string): Promise<PostDetail | null> {
     posts.find((p) => loose(p.path.split('/').pop()!.replace(/\.kehem$/, '')) === loose(slug));
   if (!post || !slug) return null;
   const content = await once(`content:${post.id}`, async () => {
-    const [row] = await rows<{ content: string }>(sb.from('blogs').select('content').eq('id', post.id).limit(1));
+    const [row] = await rows<{ content: string }>(post.path.startsWith('/reader-article/') ? sb.rpc('published_reader_articles').select('content').eq('id', post.id).limit(1) : sb.from('blogs').select('content').eq('id', post.id).limit(1));
     return sanitizeHtml(row?.content ?? '');
   });
   return { ...post, content };

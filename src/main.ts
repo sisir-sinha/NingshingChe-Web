@@ -55,6 +55,7 @@ route(/^\/reader\/([\w-]+)$/, publicReaderPage);
 route(/^\/my-dashboard$/, userDashboardPage);
 route(/^\/add-music$/, () => addMediaPage('music'));
 route(/^\/add-book$/, () => addMediaPage('book'));
+route(/^\/reader-article\/([\w-]+)$/, articlePage);
 route(/^\/\d{4}\/\d{2}\/.+$/, articlePage); // /2025/06/slug.kehem
 setNotFound(notFoundPage);
 

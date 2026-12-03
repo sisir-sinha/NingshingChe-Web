@@ -39,7 +39,7 @@ export async function articlePage(ctx: RouteContext): Promise<View> {
     getPosts(),
     getCategories(),
     getAuthor(post.author),
-    getComments(post.id).catch(() => [] as Comment[]), // the article still opens if comments cannot be read
+    post.path.startsWith('/reader-article/') ? Promise.resolve([] as Comment[]) : getComments(post.id).catch(() => [] as Comment[]), // the article still opens if comments cannot be read
   ]);
   const index = posts.findIndex((p) => p.id === post.id);
   const newer = posts[index - 1];
@@ -117,7 +117,7 @@ export async function articlePage(ctx: RouteContext): Promise<View> {
           ${newer ? `<a class="post-nav__item post-nav__item--next" href="${href(newer.path)}" rel="next"><small>${T.next} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></small><strong>${esc(newer.title)}</strong></a>` : '<span></span>'}
         </nav>
 
-        <section class="comments" aria-labelledby="comments-title">
+        ${post.path.startsWith('/reader-article/') ? '<p>এই পাঠক-প্রবন্ধে মন্তব্য এখনো চালু নয়।</p>' : `<section class="comments" aria-labelledby="comments-title">
           <h2 class="section-title" id="comments-title">${T.allComments}${comments.length ? ` <small>(${bn(comments.length)})</small>` : ''}</h2>
           ${comments.length ? `<ul class="comment-list">${comments.map(commentItem).join('')}</ul>` : `<p class="comments__empty">${T.noComments}</p>`}
           ${
@@ -138,7 +138,7 @@ export async function articlePage(ctx: RouteContext): Promise<View> {
                   <a class="btn btn--ghost" href="${B}/register?next=${encodeURIComponent(post.path)}">${T.register}</a>
                 </div>`
           }
-        </section>
+        </section>`}
       </div>
 
       <aside class="sidebar sidebar--sticky">
@@ -258,7 +258,7 @@ export async function articlePage(ctx: RouteContext): Promise<View> {
         submit.disabled = false;
       });
 
-      recordView('blog', post.id);
+      if (!post.path.startsWith('/reader-article/')) recordView('blog', post.id);
 
       return () => {
         window.removeEventListener('scroll', onScroll);

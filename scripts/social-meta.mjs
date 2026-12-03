@@ -89,15 +89,17 @@ const fixed = [
   page('search', 'অনুসন্ধান', `নিংশিং চে-তে লেখা খুঁজুন।`, '', { private: true }),
 ];
 try {
-  const [blogs, authors, categories, books, discussions, readers] = await Promise.all([
+  const [blogs, authors, categories, books, discussions, readers, readerArticles] = await Promise.all([
     rows('blogs?select=title,slug,image,seo_description,sub_title,content,published_date,created_at,author_name,category_title,tags&status=eq.Publish&order=published_date.desc'),
     rows('authors?select=title,description,image,designation'), rows('categories?select=title'),
     rows('pdf_books?select=id,title,image,book_published_date&order=book_published_date.desc'),
     rows('forum_discussions?select=id,title,body,cover_image_url&status=eq.Publish'),
     rows('rpc/public_reader_profiles?select=id'),
+    rows('rpc/published_reader_articles?select=id,title,content_title,content,thumbnail,writer_name,created_at,reviewed_at,seo_description'),
   ]);
   const pages = [...fixed];
   for (const reader of readers) if (/^[0-9a-f-]{36}$/i.test(reader.id)) pages.push(page(`reader/${reader.id}`, 'পাঠকের প্রোফাইল', `নিংশিং চে পাঠকের প্রোফাইল`, '', { private: true }));
+  for (const r of readerArticles) if (/^[0-9a-f-]{36}$/i.test(r.id)) pages.push(page(`reader-article/${r.id}`, r.title, short(r.seo_description || r.content_title || r.content) || r.title, r.thumbnail, { type: 'article', published: r.reviewed_at || r.created_at }));
   for (const b of blogs) {
     const day = String(b.published_date || b.created_at || '').slice(0, 10);
     const slug = String(b.slug || '').normalize('NFC').trim();

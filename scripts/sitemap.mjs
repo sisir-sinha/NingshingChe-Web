@@ -19,12 +19,13 @@ const entry = (path, lastmod) => `  <url><loc>${loc(path === '/' ? '/' : path.re
 const pages = ['/', '/recent', '/featured', '/lekhok', '/pdf', '/forum', '/music', '/about-us', '/contact', '/social-activities', '/blog_submission', '/privacy-policy', '/delete-account'];
 
 try {
-  const [blogs, authors, books, threads, allCategories] = await Promise.all([
+  const [blogs, authors, books, threads, allCategories, readerArticles] = await Promise.all([
     table('blogs?select=slug,published_date,created_at,updated_at,category_title,tags&status=eq.Publish&order=published_date.desc'),
     table('authors?select=title'),
     table('pdf_books?select=id'),
     table('forum_discussions?select=id,updated_at&status=eq.Publish'),
     table('categories?select=title'),
+    table('rpc/published_reader_articles?select=id,reviewed_at,created_at'),
   ]);
   const categories = [...new Set([...allCategories.map((c) => c.title), ...blogs.map((b) => b.category_title)].filter(Boolean))].filter((v) => !v.includes('/'));
   const tags = [...new Set(blogs.flatMap((b) => Array.isArray(b.tags) ? b.tags : []).filter(Boolean))].filter((v) => !v.includes('/'));
@@ -35,6 +36,7 @@ try {
     ...authors.map((a) => entry(`/author/${a.title}`)),
     entry('/read_pdf/ningshingche-2026'),
     ...books.map((b) => entry(`/read_pdf/${b.id}`)),
+    ...readerArticles.map((r) => entry(`/reader-article/${r.id}`, (r.reviewed_at || r.created_at || '').slice(0, 10))),
     ...threads.map((t) => entry(`/forum/${t.id}`, (t.updated_at || '').slice(0, 10))),
     ...blogs.map((b) => {
       const day = (b.published_date || b.created_at || '').slice(0, 10);
