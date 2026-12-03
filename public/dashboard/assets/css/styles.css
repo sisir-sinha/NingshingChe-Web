@@ -1619,7 +1619,7 @@ html[data-density="compact"] .article-cell > img, html[data-density="compact"] .
 .editor-fallback td, .editor-fallback th { border: 1px solid var(--border); padding: 6px; }
 .symbol-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; }
 .symbol-grid button { min-height: 42px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-subtle); color: var(--foreground); font-size: 1.3rem; cursor: pointer; }
-#blog-content .editor-toolbar-extra { position: static; justify-content: flex-end; margin: 0 0 6px; }
+#blog-content .editor-toolbar-extra, #ru-article-content .editor-toolbar-extra { position: static; justify-content: flex-end; margin: 0 0 6px; }
 .editor-fallback .ql-align-center { text-align: center; }
 .editor-fallback .ql-align-right { text-align: right; }
 .editor-fallback .ql-align-justify { text-align: justify; }

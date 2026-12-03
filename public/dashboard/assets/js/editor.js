@@ -12,7 +12,7 @@
         </div>
         <div class="editor-toolbar-extra">
           <button type="button" class="editor-extra-button" data-insert-table title="Insert a 2 × 2 table"><i class="fa-regular fa-table" aria-hidden="true"></i><span>Table</span></button>
-          ${id === 'blog-content' ? '<button type="button" class="editor-extra-button" data-symbol-shortcut title="Special symbols" aria-label="Special symbols">Ω</button>' : ''}
+          ${['blog-content', 'ru-article-content'].includes(id) ? '<button type="button" class="editor-extra-button" data-symbol-shortcut title="Special symbols" aria-label="Special symbols">Ω</button>' : ''}
           <button type="button" class="editor-extra-button" data-source-toggle title="Edit sanitized HTML source"><i class="fa-regular fa-code" aria-hidden="true"></i><span>HTML</span></button>
         </div>
         <div class="editor-host-wrap"><div class="editor-host" data-editor-host aria-labelledby="${escapeHTML(id)}-label"></div></div>

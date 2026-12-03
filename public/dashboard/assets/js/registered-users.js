@@ -661,6 +661,7 @@
             <div class="field"><label class="field-label" for="ru-article-address">Address</label><input class="form-input" id="ru-article-address" name="address" value="${escapeHTML(draft.address || '')}"></div>
           </section>
           <section class="surface form-stack mt-5"><div class="surface-header compact"><div><p class="eyebrow">Review</p><h2>Status</h2></div></div>
+            <div class="field"><label class="field-label" for="ru-article-tags">Other tags</label><div class="tag-editor"><div class="tag-editor-chips" data-ru-tag-chips></div><input class="form-input" id="ru-article-tags" placeholder="Add a tag" autocomplete="off"><input type="hidden" name="tags" value="${escapeHTML(NC.utils.parseTags(draft.tags || []).join(', '))}"></div><span class="field-hint">Press comma, Enter or Tab to add; Backspace removes the last tag.</span></div>
             <div class="field"><label class="field-label" for="ru-article-status">Status</label><select class="form-select" id="ru-article-status" name="status">${ARTICLE_STATUSES.map((status) => `<option value="${status}" ${status === (draft.status || 'Pending') ? 'selected' : ''}>${status}</option>`).join('')}</select><span class="field-hint">“Published” is what the Android app shows readers. “Approved” means converted to a magazine blog.</span></div>
             ${isEdit ? `<dl class="details-list"><div><dt>Submitted</dt><dd>${escapeHTML(formatDateTime(record.created_at))}</dd></div>${record.reviewed_at ? `<div><dt>Reviewed</dt><dd>${escapeHTML(formatDateTime(record.reviewed_at))}</dd></div>` : ''}${record.converted_blog_id && NC.auth.canAccess('blogs') ? `<div><dt>Blog</dt><dd><button type="button" class="table-link" data-open-converted="${escapeHTML(record.converted_blog_id)}">Open converted blog</button></dd></div>` : ''}</dl>` : ''}
           </section>
@@ -676,6 +677,15 @@
       </form>`;
 
     const form = root.querySelector('#ru-article-editor');
+    const tagInput = form.querySelector('#ru-article-tags');
+    const chipBox = form.querySelector('[data-ru-tag-chips]');
+    let tagValues = NC.utils.parseTags(draft.tags || []);
+    const drawTags = () => { form.elements.tags.value = tagValues.join(', '); chipBox.innerHTML = tagValues.map((tag, i) => `<span class="tag-editor-chip">${escapeHTML(tag)}<button type="button" data-remove-tag="${i}" aria-label="Remove ${escapeHTML(tag)}">×</button></span>`).join(''); };
+    const addTags = () => { for (const tag of NC.utils.parseTags(tagInput.value)) if (!tagValues.some((item) => item.toLocaleLowerCase() === tag.toLocaleLowerCase()) && tagValues.length < 30) tagValues.push(tag); tagInput.value = ''; drawTags(); };
+    tagInput.addEventListener('keydown', (event) => { if (event.isComposing) return; if (['Enter', ',', 'Tab'].includes(event.key) && tagInput.value.trim()) { if (event.key !== 'Tab') event.preventDefault(); addTags(); } else if (event.key === 'Backspace' && !tagInput.value && tagValues.length) { event.preventDefault(); tagValues.pop(); drawTags(); } });
+    tagInput.addEventListener('input', () => { if (tagInput.value.includes(',')) addTags(); });
+    chipBox.addEventListener('click', (event) => { const button = event.target.closest('[data-remove-tag]'); if (button) { tagValues.splice(Number(button.dataset.removeTag), 1); drawTags(); tagInput.focus(); } });
+    drawTags();
     const thumbnailUploads = [];
     let editorClosed = false;
     const thumbnail = NC.media.mountImageUploader(root.querySelector('#ru-article-thumbnail'), {
@@ -689,6 +699,7 @@
     });
     articleEditor = NC.editor.mountEditor(root.querySelector('#ru-article-content'), {
       initial: draft.content || '',
+      preserveHtml: true,
       media: Array.isArray(draft.inline_media) ? draft.inline_media : [],
       required: true,
       label: 'Article content',
@@ -719,6 +730,7 @@
     });
 
     function collectData(statusOverride) {
+      addTags();
       const data = formData(form);
       const user = userById(data.user_id);
       const media = thumbnail.getValue();
@@ -728,6 +740,7 @@
         title: data.title,
         content_title: data.content_title || data.title,
         content: articleEditor.getValue(),
+        tags: tagValues.slice(),
         inline_media: articleEditor.getMedia(),
         thumbnail: media?.url || '',
         imgbb_delete_url: media?.delete_url || '',
@@ -746,7 +759,7 @@
 
     function payloadFor(data) {
       const payload = {
-        title: data.title, content_title: data.content_title, content: data.content, inline_media: data.inline_media,
+        title: data.title, content_title: data.content_title, content: data.content, tags: data.tags, inline_media: data.inline_media,
         thumbnail: data.thumbnail, imgbb_delete_url: data.imgbb_delete_url, thumbnail_meta: data.thumbnail_meta,
         user_id: data.user_id, writer_name: data.writer_name, writer_email: data.writer_email,
         writer_designation: data.writer_designation, writer_profile_image: data.writer_profile_image,
@@ -861,9 +874,10 @@
             }
             const blog = Array.isArray(converted) ? converted[0] : converted;
             const year = NC.tags.parseIssueParam(data.issue_year);
-            if (blog?.id && year && NC.auth.canAccess('blogs')) {
-              try { await NC.api.update('blogs', blog.id, { tags: NC.tags.withIssue(blog.tags || [], year) }); } catch (tagError) { console.warn('Issue tag was not applied:', tagError); }
-            }
+            const tags = NC.tags.withIssue(record.tags || [], year);
+            if (blog?.id && tags.length && NC.auth.canAccess('blogs')) {
+              try { await NC.api.update('blogs', blog.id, { tags }); } catch (tagError) { console.warn('Tags were not applied:', tagError); NC.components.toast('Blog converted, but its tags could not be copied. Add them in the Blogs editor.', 'warning'); }
+            } else if (tags.length && !NC.auth.canAccess('blogs')) NC.components.toast('Blog converted, but Blogs permission is required to copy its tags.', 'warning');
             NC.components.toast(data.status === 'Publish' ? 'Article approved and blog published.' : 'Article approved and converted to a draft blog.', 'success');
             NC.components.closeModal();
             await onConverted?.(blog);
@@ -896,7 +910,7 @@
       content: record.content || '', inline_media: Array.isArray(record.inline_media) ? record.inline_media : [],
       category_id: data.category_id, category_title: category?.title || '', category_slug: category?.slug || '',
       author_id: author.id, author_name: author.title, author_image: author.image || '', status: data.status,
-      slug: data.slug, tags: [], is_slider: false, is_feature: false, is_special_article: false,
+      slug: data.slug, tags: NC.tags.withIssue(record.tags || [], NC.tags.parseIssueParam(data.issue_year)), is_slider: false, is_feature: false, is_special_article: false,
       seo_title: '', seo_description: '', video_link: '', pdf_book_link: '',
       published_date: data.status === 'Publish' ? new Date().toISOString().slice(0, 10) : null
     });
