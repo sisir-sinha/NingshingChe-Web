@@ -650,19 +650,14 @@
           <section class="surface form-stack"><div class="surface-header compact"><div><p class="eyebrow">Registered user</p><h2>Writer</h2></div></div>
             <div class="field"><label class="field-label" for="ru-article-user">App user <span aria-hidden="true">*</span></label><select class="form-select" id="ru-article-user" name="user_id" ${isEdit && draft.user_id ? '' : ''}><option value="">Choose a registered user</option>${userOptions.map((item) => `<option value="${escapeHTML(item.id)}" ${item.id === (draft.user_id || owner?.id) ? 'selected' : ''}>${escapeHTML(item.label)}</option>`).join('')}</select><p class="field-error hidden" data-field-error="user_id"></p><span class="field-hint">Writer details below follow the selected profile.</span></div>
             <div class="person-cell compact" data-article-user-card>${owner ? NC.utils.avatarHTML(displayName(owner), owner.avatar_url, 'person-avatar') : ''}<div><strong>${escapeHTML(owner ? displayName(owner) : 'No profile selected')}</strong><span>${escapeHTML(owner?.email || '')}</span></div></div>
-            <div class="form-grid-2">
-              <div class="field"><label class="field-label" for="ru-article-writer">Writer name <span aria-hidden="true">*</span></label><input class="form-input" id="ru-article-writer" name="writer_name" value="${escapeHTML(draft.writer_name || '')}" required><p class="field-error hidden" data-field-error="writer_name"></p></div>
-              <div class="field"><label class="field-label" for="ru-article-email">Writer email</label><input class="form-input" id="ru-article-email" name="writer_email" type="email" value="${escapeHTML(draft.writer_email || '')}"></div>
-            </div>
-            <div class="form-grid-2">
-              <div class="field"><label class="field-label" for="ru-article-designation">Designation</label><input class="form-input" id="ru-article-designation" name="writer_designation" value="${escapeHTML(draft.writer_designation || draft.designation || '')}"></div>
-              <div class="field"><label class="field-label" for="ru-article-phone">Phone</label><input class="form-input" id="ru-article-phone" name="phone" value="${escapeHTML(draft.phone || '')}"></div>
-            </div>
-            <div class="field"><label class="field-label" for="ru-article-address">Address</label><input class="form-input" id="ru-article-address" name="address" value="${escapeHTML(draft.address || '')}"></div>
+            <dl class="details-list" data-writer-details>
+              ${[['writer_name','Writer name', draft.writer_name], ['writer_email','Email', draft.writer_email], ['writer_designation','Designation', draft.writer_designation || draft.designation], ['phone','Phone', draft.phone], ['address','Address', draft.address]].map(([name,label,value]) => `<div><dt>${label}</dt><dd data-writer-value="${name}">${escapeHTML(value || '—')}</dd></div><input type="hidden" name="${name}" value="${escapeHTML(value || '')}">`).join('')}
+            </dl>
+
           </section>
           <section class="surface form-stack mt-5"><div class="surface-header compact"><div><p class="eyebrow">Review</p><h2>Status</h2></div></div>
             <div class="field"><label class="field-label" for="ru-article-tags">Other tags</label><div class="tag-editor"><div class="tag-editor-chips" data-ru-tag-chips></div><input class="form-input" id="ru-article-tags" placeholder="Add a tag" autocomplete="off"><input type="hidden" name="tags" value="${escapeHTML(NC.utils.parseTags(draft.tags || []).join(', '))}"></div><span class="field-hint">Press comma, Enter or Tab to add; Backspace removes the last tag.</span></div>
-            <div class="field"><label class="field-label" for="ru-article-status">Status</label><select class="form-select" id="ru-article-status" name="status">${ARTICLE_STATUSES.map((status) => `<option value="${status}" ${status === (draft.status || 'Pending') ? 'selected' : ''}>${status}</option>`).join('')}</select><span class="field-hint">“Published” is what the Android app shows readers. “Approved” means converted to a magazine blog.</span></div>
+            <div class="field"><label class="field-label" for="ru-article-status">Status</label><select class="form-select" id="ru-article-status" name="status">${ARTICLE_STATUSES.map((status) => `<option value="${status}" ${status === (draft.status || 'Pending') ? 'selected' : ''}>${status}</option>`).join('')}</select><span class="field-hint">“Published” appears in the app only. To appear on the website, use “Approve &amp; convert to Blog” and choose Publish.</span></div>
             ${isEdit ? `<dl class="details-list"><div><dt>Submitted</dt><dd>${escapeHTML(formatDateTime(record.created_at))}</dd></div>${record.reviewed_at ? `<div><dt>Reviewed</dt><dd>${escapeHTML(formatDateTime(record.reviewed_at))}</dd></div>` : ''}${record.converted_blog_id && NC.auth.canAccess('blogs') ? `<div><dt>Blog</dt><dd><button type="button" class="table-link" data-open-converted="${escapeHTML(record.converted_blog_id)}">Open converted blog</button></dd></div>` : ''}</dl>` : ''}
           </section>
           <section class="surface mt-5"><p class="eyebrow mb-3">At a glance</p><div class="editor-summary"><div><span>Words</span><strong data-article-word-count>0</strong></div><div><span>Last saved</span><strong>${escapeHTML(record?.updated_at || record?.reviewed_at ? NC.utils.formatDate(record.updated_at || record.reviewed_at) : 'Not saved')}</strong></div></div></section>
@@ -718,11 +713,10 @@
       const user = userById(form.elements.user_id.value);
       const card = root.querySelector('[data-article-user-card]');
       if (card) card.innerHTML = `${user ? NC.utils.avatarHTML(displayName(user), user.avatar_url, 'person-avatar') : ''}<div><strong>${escapeHTML(user ? displayName(user) : 'No profile selected')}</strong><span>${escapeHTML(user?.email || '')}</span></div>`;
-      if (!user) return;
       const fields = profileFields(user);
       ['writer_name', 'writer_email', 'writer_designation', 'phone', 'address'].forEach((name) => {
         const input = form.elements[name];
-        if (input && (!input.value || input.dataset.autofilled === 'true')) { input.value = fields[name] || ''; input.dataset.autofilled = 'true'; }
+        if (input) input.value = fields[name] || ''; const display = form.querySelector(`[data-writer-value="${name}"]`); if (display) display.textContent = fields[name] || '—';
       });
     });
     ['writer_name', 'writer_email', 'writer_designation', 'phone', 'address'].forEach((name) => {

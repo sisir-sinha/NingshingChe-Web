@@ -1623,3 +1623,9 @@ html[data-density="compact"] .article-cell > img, html[data-density="compact"] .
 .editor-fallback .ql-align-center { text-align: center; }
 .editor-fallback .ql-align-right { text-align: right; }
 .editor-fallback .ql-align-justify { text-align: justify; }
+
+/* Reader article editing: a non-sticky information panel and resizable writing area. */
+#ru-article-editor .blog-editor-sidebar > .surface:first-child { position: static; }
+#ru-article-content .editor-host-wrap { resize: vertical; height: 540px; min-height: 320px; overflow: auto; }
+#ru-article-content .editor-fallback { min-height: calc(100% - 54px); }
+#ru-article-content .editor-source { resize: vertical; min-height: 440px; }
