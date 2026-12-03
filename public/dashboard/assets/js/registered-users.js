@@ -93,7 +93,7 @@
       safeList('messages', { select: '*', order: 'created_at.desc', limit: 3000 }),
       safeList('notifications', { select: '*', order: 'created_at.desc', limit: 3000 }),
       safeList('music', { select: '*', order: 'created_at.desc', limit: 3000 }),
-      optional('categories', { select: 'id,title,slug', order: 'title.asc', limit: 1000 }),
+      NC.api.list('categories', { select: 'id,title,slug', order: 'title.asc', limit: 1000 }),
       optional('authors', { select: 'id,title,image', order: 'title.asc', limit: 2000 })
     ]);
     if (NC.crud.isStaleNavigation(context)) return false;
@@ -656,6 +656,7 @@
 
           </section>
           <section class="surface form-stack mt-5"><div class="surface-header compact"><div><p class="eyebrow">Review</p><h2>Status</h2></div></div>
+            <div class="field"><label class="field-label" for="ru-article-category">Category</label><select class="form-select" id="ru-article-category" name="category_id"><option value="">Choose a category</option>${cache.categories.map((item) => `<option value="${escapeHTML(item.id)}" ${item.id === draft.category_id ? 'selected' : ''}>${escapeHTML(item.title)}</option>`).join('')}</select><span class="field-hint">Category is selected for editorial review; publishing requires approval.</span></div>
             <div class="field"><label class="field-label" for="ru-article-tags">Other tags</label><div class="tag-editor"><div class="tag-editor-chips" data-ru-tag-chips></div><input class="form-input" id="ru-article-tags" placeholder="Add a tag" autocomplete="off"><input type="hidden" name="tags" value="${escapeHTML(NC.utils.parseTags(draft.tags || []).join(', '))}"></div><span class="field-hint">Press comma, Enter or Tab to add; Backspace removes the last tag.</span></div>
             <div class="field"><label class="field-label" for="ru-article-status">Status</label><select class="form-select" id="ru-article-status" name="status">${ARTICLE_STATUSES.map((status) => `<option value="${status}" ${status === (draft.status || 'Pending') ? 'selected' : ''}>${status}</option>`).join('')}</select><span class="field-hint">“Published” appears in the app only. To appear on the website, use “Approve &amp; convert to Blog” and choose Publish.</span></div>
             ${isEdit ? `<dl class="details-list"><div><dt>Submitted</dt><dd>${escapeHTML(formatDateTime(record.created_at))}</dd></div>${record.reviewed_at ? `<div><dt>Reviewed</dt><dd>${escapeHTML(formatDateTime(record.reviewed_at))}</dd></div>` : ''}${record.converted_blog_id && NC.auth.canAccess('blogs') ? `<div><dt>Blog</dt><dd><button type="button" class="table-link" data-open-converted="${escapeHTML(record.converted_blog_id)}">Open converted blog</button></dd></div>` : ''}</dl>` : ''}
@@ -732,6 +733,7 @@
       return {
         ...draft,
         title: data.title,
+        category_id: data.category_id || null,
         content_title: data.content_title || data.title,
         content: articleEditor.getValue(),
         tags: tagValues.slice(),
@@ -753,7 +755,7 @@
 
     function payloadFor(data) {
       const payload = {
-        title: data.title, content_title: data.content_title, content: data.content, tags: data.tags, inline_media: data.inline_media,
+        title: data.title, category_id: data.category_id, content_title: data.content_title, content: data.content, tags: data.tags, inline_media: data.inline_media,
         thumbnail: data.thumbnail, imgbb_delete_url: data.imgbb_delete_url, thumbnail_meta: data.thumbnail_meta,
         user_id: data.user_id, writer_name: data.writer_name, writer_email: data.writer_email,
         writer_designation: data.writer_designation, writer_profile_image: data.writer_profile_image,
@@ -841,7 +843,7 @@
       description: 'The article becomes a magazine blog. The writer is linked to an existing author with the same name, or a new author is created.',
       content: `<form id="ru-approval-form" class="form-stack" novalidate>
         ${NC.components.notice(matchedAuthor ? `Writer “${escapeHTML(record.writer_name)}” matches the existing author “${escapeHTML(matchedAuthor.title)}”.` : `A new author “${escapeHTML(record.writer_name || 'Unknown')}” will be created${owner?.avatar_url ? ' with the app profile photo' : ''}.`, 'info')}
-        <div class="field"><label class="field-label" for="ru-approval-category">Blog category <span aria-hidden="true">*</span></label><select class="form-select" id="ru-approval-category" name="category_id"><option value="">Choose a category</option>${cache.categories.map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.title)}</option>`).join('')}</select><p class="field-error hidden" data-field-error="category_id"></p></div>
+        <div class="field"><label class="field-label" for="ru-approval-category">Blog category <span aria-hidden="true">*</span></label><select class="form-select" id="ru-approval-category" name="category_id"><option value="">Choose a category</option>${cache.categories.map((item) => `<option value="${escapeHTML(item.id)}" ${item.id === record.category_id ? 'selected' : ''}>${escapeHTML(item.title)}</option>`).join('')}</select><p class="field-error hidden" data-field-error="category_id"></p></div>
         <div class="form-grid-2">
           <div class="field"><label class="field-label" for="ru-approval-status">Initial blog status</label><select class="form-select" id="ru-approval-status" name="status"><option value="Draft">Save as draft</option><option value="Publish">Publish immediately</option></select></div>
           <div class="field"><label class="field-label" for="ru-approval-slug">Blog slug <span aria-hidden="true">*</span></label><input class="form-input" id="ru-approval-slug" name="slug" value="${escapeHTML(suggestedSlug)}"><p class="field-error hidden" data-field-error="slug"></p></div>
