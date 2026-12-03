@@ -1,0 +1,3 @@
+-- Applied to production: editorial options on reader submissions; no auto-publishing.
+alter table public.submitted_blogs add column seo_title text not null default '', add column seo_description text not null default '', add column video_link text not null default '', add column pdf_book_link text not null default '', add column pdf_file_provider text not null default 'url', add column pdf_storage_path text not null default '', add column pdf_file_size_mb numeric not null default 0, add column slug text not null default '', add column issue_year integer, add column is_slider boolean not null default false, add column is_feature boolean not null default false, add column is_special_article boolean not null default false;
+notify pgrst, 'reload schema';

@@ -645,6 +645,11 @@
             ${NC.media.imageUploaderHTML({ id: 'ru-article-thumbnail', label: 'Thumbnail', hint: 'Choose a local image for ImgBB upload, or paste a direct image URL.' })}
             ${NC.editor.editorHTML({ id: 'ru-article-content', label: 'Article content', hint: 'Use headings and short paragraphs for a readable article.', required: true })}
           </section>
+          <details class="surface advanced-panel mt-5"><summary><span><i class="fa-regular fa-sliders" aria-hidden="true"></i><strong>SEO &amp; Advanced Options</strong></span><i class="fa-regular fa-chevron-down" aria-hidden="true"></i></summary><div class="advanced-content form-stack">
+            <div class="form-grid-2"><div class="field"><label class="field-label" for="ru-seo-title">SEO title</label><input class="form-input" id="ru-seo-title" name="seo_title" maxlength="70" value="${escapeHTML(draft.seo_title || '')}"></div><div class="field"><label class="field-label" for="ru-seo-description">SEO description</label><textarea class="form-textarea" id="ru-seo-description" name="seo_description" rows="3" maxlength="170">${escapeHTML(draft.seo_description || '')}</textarea></div></div>
+            <div class="field"><label class="field-label" for="ru-video">Video link</label><input class="form-input" id="ru-video" name="video_link" type="url" value="${escapeHTML(draft.video_link || '')}" placeholder="https://"><p class="field-error hidden" data-field-error="video_link"></p></div>
+            <div class="field"><label class="field-label" for="ru-pdf">PDF attachment URL</label><input class="form-input" id="ru-pdf" name="pdf_book_link" type="url" value="${escapeHTML(draft.pdf_book_link || '')}" placeholder="https://"><p class="field-error hidden" data-field-error="pdf_book_link"></p><span class="field-hint">Paste a public PDF URL.</span></div>
+          </div></details>
         </div>
         <aside class="blog-editor-sidebar">
           <section class="surface form-stack"><div class="surface-header compact"><div><p class="eyebrow">Registered user</p><h2>Writer</h2></div></div>
@@ -657,6 +662,9 @@
           </section>
           <section class="surface form-stack mt-5"><div class="surface-header compact"><div><p class="eyebrow">Review</p><h2>Status</h2></div></div>
             <div class="field"><label class="field-label" for="ru-article-category">Category</label><select class="form-select" id="ru-article-category" name="category_id"><option value="">Choose a category</option>${cache.categories.map((item) => `<option value="${escapeHTML(item.id)}" ${item.id === draft.category_id ? 'selected' : ''}>${escapeHTML(item.title)}</option>`).join('')}</select><span class="field-hint">Category is selected for editorial review; publishing requires approval.</span></div>
+            <div class="field"><label class="field-label" for="ru-article-issue">নিংশিং চে issue year</label><input class="form-input" id="ru-article-issue" name="issue_year" inputmode="numeric" value="${escapeHTML(draft.issue_year || '')}" placeholder="e.g. 2026"><p class="field-error hidden" data-field-error="issue_year"></p></div>
+            <div class="field"><label class="field-label" for="ru-article-slug">Blog slug</label><input class="form-input" id="ru-article-slug" name="slug" value="${escapeHTML(draft.slug || '')}" placeholder="Optional; generated when approved"><span class="field-hint">Checked when converted to a blog.</span></div>
+            <fieldset class="field"><legend class="field-label">Homepage placement</legend><div class="check-list">${[['is_slider','Hero slider'],['is_feature','Featured article'],['is_special_article','Special article']].map(([field,label]) => `<label class="check-row"><input type="checkbox" name="${field}" ${draft[field] ? 'checked' : ''}><span class="check-control"><i class="fa-solid fa-check" aria-hidden="true"></i></span><span>${label}</span></label>`).join('')}</div></fieldset>
             <div class="field"><label class="field-label" for="ru-article-tags">Other tags</label><div class="tag-editor"><div class="tag-editor-chips" data-ru-tag-chips></div><input class="form-input" id="ru-article-tags" placeholder="Add a tag" autocomplete="off"><input type="hidden" name="tags" value="${escapeHTML(NC.utils.parseTags(draft.tags || []).join(', '))}"></div><span class="field-hint">Press comma, Enter or Tab to add; Backspace removes the last tag.</span></div>
             <div class="field"><label class="field-label" for="ru-article-status">Status</label><select class="form-select" id="ru-article-status" name="status">${ARTICLE_STATUSES.map((status) => `<option value="${status}" ${status === (draft.status || 'Pending') ? 'selected' : ''}>${status}</option>`).join('')}</select><span class="field-hint">“Published” appears in the app only. To appear on the website, use “Approve &amp; convert to Blog” and choose Publish.</span></div>
             ${isEdit ? `<dl class="details-list"><div><dt>Submitted</dt><dd>${escapeHTML(formatDateTime(record.created_at))}</dd></div>${record.reviewed_at ? `<div><dt>Reviewed</dt><dd>${escapeHTML(formatDateTime(record.reviewed_at))}</dd></div>` : ''}${record.converted_blog_id && NC.auth.canAccess('blogs') ? `<div><dt>Blog</dt><dd><button type="button" class="table-link" data-open-converted="${escapeHTML(record.converted_blog_id)}">Open converted blog</button></dd></div>` : ''}</dl>` : ''}
@@ -734,6 +742,10 @@
         ...draft,
         title: data.title,
         category_id: data.category_id || null,
+        seo_title: data.seo_title, seo_description: data.seo_description, video_link: data.video_link,
+        pdf_book_link: data.pdf_book_link, pdf_file_provider: data.pdf_book_link === (draft.pdf_book_link || '') ? (draft.pdf_file_provider || 'url') : 'url', pdf_storage_path: data.pdf_book_link === (draft.pdf_book_link || '') ? (draft.pdf_storage_path || '') : '', pdf_file_size_mb: data.pdf_book_link === (draft.pdf_book_link || '') ? (draft.pdf_file_size_mb || 0) : 0,
+        slug: slugify(data.slug), issue_year: data.issue_year ? NC.tags.parseIssueParam(data.issue_year) : null,
+        is_slider: data.is_slider, is_feature: data.is_feature, is_special_article: data.is_special_article,
         content_title: data.content_title || data.title,
         content: articleEditor.getValue(),
         tags: tagValues.slice(),
@@ -755,7 +767,10 @@
 
     function payloadFor(data) {
       const payload = {
-        title: data.title, category_id: data.category_id, content_title: data.content_title, content: data.content, tags: data.tags, inline_media: data.inline_media,
+        title: data.title, category_id: data.category_id, seo_title: data.seo_title, seo_description: data.seo_description, video_link: data.video_link,
+        pdf_book_link: data.pdf_book_link, pdf_file_provider: data.pdf_file_provider, pdf_storage_path: data.pdf_storage_path, pdf_file_size_mb: data.pdf_file_size_mb,
+        slug: data.slug, issue_year: data.issue_year, is_slider: data.is_slider, is_feature: data.is_feature, is_special_article: data.is_special_article,
+        content_title: data.content_title, content: data.content, tags: data.tags, inline_media: data.inline_media,
         thumbnail: data.thumbnail, imgbb_delete_url: data.imgbb_delete_url, thumbnail_meta: data.thumbnail_meta,
         user_id: data.user_id, writer_name: data.writer_name, writer_email: data.writer_email,
         writer_designation: data.writer_designation, writer_profile_image: data.writer_profile_image,
@@ -779,7 +794,10 @@
       const errors = {
         title: data.title ? '' : 'Article title is required.',
         user_id: data.user_id ? '' : 'Choose the registered user this article belongs to.',
-        writer_name: data.writer_name ? '' : 'Writer name is required.'
+        writer_name: data.writer_name ? '' : 'Writer name is required.',
+        video_link: data.video_link && !NC.utils.isValidUrl(data.video_link, { allowEmpty: false }) ? 'Enter a valid video URL.' : '',
+        pdf_book_link: data.pdf_book_link && !NC.utils.isValidUrl(data.pdf_book_link, { allowEmpty: false }) ? 'Enter a valid PDF URL.' : '',
+        issue_year: form.elements.issue_year.value && (!data.issue_year || data.issue_year < 1990 || data.issue_year > 2100) ? 'Enter a year from 1990 to 2100.' : ''
       };
       if (!articleEditor.validate()) errors.title ||= '';
       if (!NC.utils.validateFields(form, errors) || !articleEditor.validate()) return;
@@ -808,6 +826,7 @@
     root.querySelectorAll('[data-article-save]').forEach((button) => button.addEventListener('click', () => save(button.dataset.articleSave, button)));
     root.querySelector('[data-article-approve]')?.addEventListener('click', async () => {
       if (!isEdit) return;
+      NC.components.toast('Approval uses the last saved article. Save any edits before converting.', 'warning');
       openArticleApproval(record, { onConverted: async () => { articleEditorCleanup = null; closeArticleEditor(); await finish(); } });
     });
     root.querySelector('[data-open-converted]')?.addEventListener('click', () => routeTo('blogs', { action: 'edit', id: record.converted_blog_id }));
@@ -836,11 +855,11 @@
     if (articleConverted(record) || record.status === 'Rejected') { NC.components.toast('This article is not eligible for another conversion.', 'warning'); return; }
     if (!cache.categories.length) { NC.components.toast('Create a blog category first.', 'warning'); return; }
     const owner = articleOwner(record);
-    const suggestedSlug = slugify(record.title || '') || `article-${String(record.id).slice(0, 8)}`;
+    const suggestedSlug = slugify(record.slug || record.title || '') || `article-${String(record.id).slice(0, 8)}`;
     const matchedAuthor = cache.authors.find((item) => String(item.title || '').trim().toLocaleLowerCase() === String(record.writer_name || '').trim().toLocaleLowerCase());
     NC.components.openModal({
       title: 'Approve & convert to blog', eyebrow: 'Registered users', size: 'lg',
-      description: 'The article becomes a magazine blog. The writer is linked to an existing author with the same name, or a new author is created.',
+      description: 'The last saved article becomes a magazine blog. Save changes before approving. The writer is linked to an existing author with the same name, or a new author is created.',
       content: `<form id="ru-approval-form" class="form-stack" novalidate>
         ${NC.components.notice(matchedAuthor ? `Writer “${escapeHTML(record.writer_name)}” matches the existing author “${escapeHTML(matchedAuthor.title)}”.` : `A new author “${escapeHTML(record.writer_name || 'Unknown')}” will be created${owner?.avatar_url ? ' with the app profile photo' : ''}.`, 'info')}
         <div class="field"><label class="field-label" for="ru-approval-category">Blog category <span aria-hidden="true">*</span></label><select class="form-select" id="ru-approval-category" name="category_id"><option value="">Choose a category</option>${cache.categories.map((item) => `<option value="${escapeHTML(item.id)}" ${item.id === record.category_id ? 'selected' : ''}>${escapeHTML(item.title)}</option>`).join('')}</select><p class="field-error hidden" data-field-error="category_id"></p></div>
@@ -848,7 +867,7 @@
           <div class="field"><label class="field-label" for="ru-approval-status">Initial blog status</label><select class="form-select" id="ru-approval-status" name="status"><option value="Draft">Save as draft</option><option value="Publish">Publish immediately</option></select></div>
           <div class="field"><label class="field-label" for="ru-approval-slug">Blog slug <span aria-hidden="true">*</span></label><input class="form-input" id="ru-approval-slug" name="slug" value="${escapeHTML(suggestedSlug)}"><p class="field-error hidden" data-field-error="slug"></p></div>
         </div>
-        <div class="field"><label class="field-label" for="ru-approval-issue">নিংশিং চে issue (optional)</label><select class="form-select" id="ru-approval-issue" name="issue_year"><option value="">Not part of an annual issue</option>${[new Date().getFullYear() + 1, new Date().getFullYear(), new Date().getFullYear() - 1].map((year) => `<option value="${year}">${escapeHTML(NC.tags.issueLabel(year))}</option>`).join('')}</select></div>
+        <div class="field"><label class="field-label" for="ru-approval-issue">নিংশিং চে issue (optional)</label><select class="form-select" id="ru-approval-issue" name="issue_year"><option value="">Not part of an annual issue</option>${[...new Set([record.issue_year, new Date().getFullYear() + 1, new Date().getFullYear(), new Date().getFullYear() - 1].filter(Boolean))].map((year) => `<option value="${year}" ${year === record.issue_year ? 'selected' : ''}>${escapeHTML(NC.tags.issueLabel(year))}</option>`).join('')}</select></div>
         <div class="conversion-map"><div><span>Article title</span><strong>${escapeHTML(record.title || 'Untitled')}</strong><i class="fa-regular fa-arrow-down" aria-hidden="true"></i><span>Blog title</span></div><div><span>Writer</span><strong>${escapeHTML(record.writer_name || '—')}</strong><i class="fa-regular fa-arrow-down" aria-hidden="true"></i><span>Author relationship</span></div><div><span>Thumbnail & content</span><strong>Preserved</strong><i class="fa-regular fa-arrow-down" aria-hidden="true"></i><span>Hero & article body</span></div></div>
       </form>`,
       footer: '<button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="submit" form="ru-approval-form" class="btn btn-primary" data-confirm-approval><i class="fa-regular fa-circle-check" aria-hidden="true"></i>Approve & convert</button>',
@@ -871,9 +890,10 @@
             const blog = Array.isArray(converted) ? converted[0] : converted;
             const year = NC.tags.parseIssueParam(data.issue_year);
             const tags = NC.tags.withIssue(record.tags || [], year);
-            if (blog?.id && tags.length && NC.auth.canAccess('blogs')) {
-              try { await NC.api.update('blogs', blog.id, { tags }); } catch (tagError) { console.warn('Tags were not applied:', tagError); NC.components.toast('Blog converted, but its tags could not be copied. Add them in the Blogs editor.', 'warning'); }
-            } else if (tags.length && !NC.auth.canAccess('blogs')) NC.components.toast('Blog converted, but Blogs permission is required to copy its tags.', 'warning');
+            const options = { tags, seo_title: record.seo_title || '', seo_description: record.seo_description || '', video_link: record.video_link || '', pdf_book_link: record.pdf_book_link || '', pdf_file_provider: record.pdf_file_provider || 'url', pdf_storage_path: record.pdf_storage_path || '', pdf_file_size_mb: record.pdf_file_size_mb || 0, is_slider: !!record.is_slider, is_feature: !!record.is_feature, is_special_article: !!record.is_special_article };
+            if (blog?.id && NC.auth.canAccess('blogs')) {
+              try { await NC.api.update('blogs', blog.id, options); } catch (tagError) { console.warn('Blog options were not copied:', tagError); NC.components.toast('Blog converted, but advanced options could not be copied. Review them in Blogs.', 'warning'); }
+            } else if (blog?.id) NC.components.toast('Blog converted, but Blogs permission is required to copy advanced options.', 'warning');
             NC.components.toast(data.status === 'Publish' ? 'Article approved and blog published.' : 'Article approved and converted to a draft blog.', 'success');
             NC.components.closeModal();
             await onConverted?.(blog);
