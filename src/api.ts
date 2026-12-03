@@ -132,9 +132,15 @@ export const getAuthors = () =>
     ]);
     const counts = new Map<string, number>();
     for (const p of posts) counts.set(p.author, (counts.get(p.author) ?? 0) + 1);
-    return list
-      .map<Author>((a) => ({ name: nfc(a.title), role: a.designation ?? '', image: a.image ?? '', bio: a.description ?? '', count: counts.get(nfc(a.title)) ?? 0 }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'bn'));
+    const authors = list.map<Author>((a) => ({ name: nfc(a.title), role: a.designation ?? '', image: a.image ?? '', bio: a.description ?? '', count: counts.get(nfc(a.title)) ?? 0 }));
+    const known = new Set(authors.map((a) => a.name));
+    // Published reader submissions may have no row in the editorial authors table.
+    // Use only the public byline; never expose private reader profile fields.
+    for (const post of posts) if (post.path.startsWith('/reader-article/') && post.author && !known.has(post.author)) {
+      known.add(post.author);
+      authors.push({ name: post.author, role: '', image: '', bio: '', count: counts.get(post.author) ?? 0 });
+    }
+    return authors.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'bn'));
   });
 
 export async function getAuthor(name: string): Promise<Author | null> {

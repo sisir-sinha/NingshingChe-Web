@@ -108,6 +108,14 @@ try {
     const desc = short(b.seo_description || b.sub_title || b.content) || `${b.title} — ${b.author_name || site}`;
     pages.push(page(path, b.title, desc, b.image, { type: 'article', published: b.published_date || b.created_at }));
   }
+  const authorNames = new Set(authors.map((a) => String(a.title || '').normalize('NFC').trim()));
+  for (const r of readerArticles) {
+    const name = String(r.writer_name || '').normalize('NFC').trim();
+    if (name && !name.includes('/') && !authorNames.has(name)) {
+      authorNames.add(name);
+      pages.push(page(`author/${name}`, name, `${name} — ${siteDescription}`));
+    }
+  }
   for (const a of authors) {
     const name = String(a.title || '').normalize('NFC').trim(); if (!name || name.includes('/')) continue;
     pages.push(page(`author/${name}`, name, short(a.description) || `${name} — ${a.designation || site}`, a.image));
