@@ -126,19 +126,22 @@ export async function getPostByPath(path: string): Promise<PostDetail | null> {
 
 export const getAuthors = () =>
   once('authors', async () => {
-    const [list, posts] = await Promise.all([
+    const [list, posts, readerDetails] = await Promise.all([
       rows<{ title: string; designation: string; image: string; description: string }>(sb.from('authors').select('title,designation,image,description')),
       getPosts(),
+      rows<{ writer_name: string; designation: string; about: string; avatar_url: string }>(sb.rpc('public_reader_author_details')),
     ]);
     const counts = new Map<string, number>();
     for (const p of posts) counts.set(p.author, (counts.get(p.author) ?? 0) + 1);
     const authors = list.map<Author>((a) => ({ name: nfc(a.title), role: a.designation ?? '', image: a.image ?? '', bio: a.description ?? '', count: counts.get(nfc(a.title)) ?? 0 }));
     const known = new Set(authors.map((a) => a.name));
+    const details = new Map(readerDetails.map((r) => [nfc(r.writer_name), r]));
     // Published reader submissions may have no row in the editorial authors table.
     // Use only the public byline; never expose private reader profile fields.
     for (const post of posts) if (post.path.startsWith('/reader-article/') && post.author && !known.has(post.author)) {
       known.add(post.author);
-      authors.push({ name: post.author, role: '', image: '', bio: '', count: counts.get(post.author) ?? 0 });
+      const profile = details.get(post.author);
+      authors.push({ name: post.author, role: profile?.designation ?? '', image: profile?.avatar_url ?? '', bio: profile?.about ?? '', count: counts.get(post.author) ?? 0 });
     }
     return authors.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'bn'));
   });
