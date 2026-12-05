@@ -1,3 +1,4 @@
+import { compressImage } from '../image-compression';
 import { currentUser } from '../auth';
 import { IMGBB_KEY } from '../config';
 import { navigate } from '../router';
@@ -34,8 +35,9 @@ function uploadSatoru(file: File, progress: (n: number) => void, signal: AbortSi
   });
 }
 async function uploadCover(file: File): Promise<{ url: string; deleteUrl: string }> {
-  if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type) || file.size > 8 * 1024 * 1024) throw new Error('কভার ছবি JPG, PNG, WEBP বা GIF এবং সর্বোচ্চ ৮ এমবি হতে হবে।');
-  const data = new FormData(); data.append('image', file);
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024) throw new Error('কভার ছবি JPG, PNG বা WEBP এবং সর্বোচ্চ ৮ এমবি হতে হবে।');
+  const compressed = await compressImage(file);
+  const data = new FormData(); data.append('image', compressed);
   const res = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(IMGBB_KEY)}`, { method: 'POST', body: data });
   const json = await res.json();
   if (!res.ok || !json.success || !/^https:\/\/i\.ibb\.co\//.test(json.data?.url || '')) throw new Error('কভার ছবি আপলোড করা যায়নি।');
@@ -58,7 +60,7 @@ export function addMediaPage(kind: Kind): View {
       <div class="form__row">${field('author', isMusic ? 'শিল্পী' : 'লেখক / সম্পাদক', 'type="text" maxlength="250"')}${field('edition', isMusic ? 'অ্যালবাম' : 'সংস্করণ', 'type="text" maxlength="200"')}</div>
       ${field('category', isMusic ? 'গানের ধরন' : 'বিভাগ', 'type="text" maxlength="200"')}
       ${isMusic ? `${text('description', 'বিবরণ', 10000)}${text('lyrics', 'গানের কথা', 30000)}${field('video', 'ভিডিও লিংক (ঐচ্ছিক)', 'type="url" maxlength="2048" placeholder="https://"')}
-        <label class="field"><span>কভার ছবি (ঐচ্ছিক, ImgBB)</span><input type="file" name="cover" accept="image/jpeg,image/png,image/webp,image/gif"></label>` : `<div class="form__row">${field('date', 'প্রকাশের তারিখ', 'type="date"')}${field('pages', 'পৃষ্ঠা সংখ্যা', 'type="number" min="0" max="1000000" step="1"')}</div>${text('description', 'বিবরণ', 10000)}<p class="upload-notice">বই জমার আগে প্রোফাইলে নামের প্রথম ও শেষ অংশ, ছবি, পরিচিতি, ফোন, ঠিকানা ও পরিচয় পূর্ণ করুন। <a href="${B}/profile">প্রোফাইল সম্পাদনা</a></p>`}
+        <label class="field"><span>কভার ছবি (ঐচ্ছিক, ImgBB)</span><input type="file" name="cover" accept="image/jpeg,image/png,image/webp"></label>` : `<div class="form__row">${field('date', 'প্রকাশের তারিখ', 'type="date"')}${field('pages', 'পৃষ্ঠা সংখ্যা', 'type="number" min="0" max="1000000" step="1"')}</div>${text('description', 'বিবরণ', 10000)}<p class="upload-notice">বই জমার আগে প্রোফাইলে নামের প্রথম ও শেষ অংশ, ছবি, পরিচিতি, ফোন, ঠিকানা ও পরিচয় পূর্ণ করুন। <a href="${B}/profile">প্রোফাইল সম্পাদনা</a></p>`}
       <label class="field"><span>${isMusic ? 'অডিও ফাইল' : 'PDF ফাইল'} *</span><input type="file" name="file" required accept="${isMusic ? 'audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm,audio/flac,.mp3,.m4a,.ogg,.wav,.webm,.flac' : 'application/pdf,.pdf'}"></label>
       <label><input type="checkbox" name="rights" required> আমার এই ফাইল প্রকাশের অধিকার ও প্রয়োজনীয় অনুমতি আছে। *</label>
       <progress class="upload-progress" max="100" value="0" data-progress hidden></progress><p class="form__note" role="status" data-status></p>

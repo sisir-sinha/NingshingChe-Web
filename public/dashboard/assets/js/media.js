@@ -3,7 +3,30 @@
 
   const { escapeHTML, qs, debounce, isValidUrl, safeExternalUrl, bytes, uuid } = NC.utils;
 
-  function uploadImage(file, onProgress) {
+  async function compressImage(file) {
+    if (file.type === 'image/gif') throw new Error('Animated GIFs cannot be compressed without losing animation. Choose a JPG, PNG, or WebP image instead.');
+    let bitmap;
+    try { bitmap = await createImageBitmap(file); } catch { throw new Error('This browser cannot decode the image. Please use JPG, PNG, or WebP.'); }
+    try {
+      const scale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Image compression is unavailable in this browser.');
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, file.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp', 0.82));
+      if (!blob) throw new Error('Image compression failed.');
+      const ext = blob.type === 'image/jpeg' ? 'jpg' : blob.type === 'image/webp' ? 'webp' : 'png';
+      return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}.${ext}`, { type: blob.type });
+    } finally { bitmap.close(); }
+  }
+
+  async function uploadImage(file, onProgress) {
+    if (!(file instanceof File)) throw new Error('Choose an image first.');
+    if (!NC_CONFIG.imgbb.acceptedTypes.includes(file.type)) throw new Error('Choose a supported image.');
+    if (file.size > NC_CONFIG.imgbb.maxBytes) throw new Error('The image is larger than the 32 MB input limit.');
+    const compressed = await compressImage(file);
+    if (compressed.size > NC_CONFIG.imgbb.maxBytes) throw new Error('The compressed image exceeds ImgBB’s 32 MB limit.');
     return new Promise((resolve, reject) => {
       if (!(file instanceof File)) {
         reject(new Error('Choose an image first.'));
@@ -19,7 +42,7 @@
       }
 
       const form = new FormData();
-      form.append('image', file, file.name);
+      form.append('image', compressed, compressed.name);
       form.append('name', file.name.replace(/\.[^.]+$/, '').slice(0, 100));
       const request = new XMLHttpRequest();
       request.open('POST', `${NC_CONFIG.imgbb.endpoint}?key=${encodeURIComponent(NC_CONFIG.imgbb.apiKey)}`);
@@ -36,9 +59,9 @@
             url: data.url || data.display_url || '',
             display_url: data.display_url || data.url || '',
             delete_url: data.delete_url || '',
-            filename: data.image?.filename || file.name,
-            size: Number(data.size || file.size),
-            mime: data.image?.mime || file.type,
+            filename: data.image?.filename || compressed.name,
+            size: Number(data.size || compressed.size),
+            mime: data.image?.mime || compressed.type,
             provider: 'imgbb',
             uploaded_at: new Date().toISOString()
           });
@@ -125,7 +148,7 @@
               <input type="file" class="sr-only" accept="image/*,.heic,.heif" data-upload-file>
               <i class="fa-regular fa-cloud-arrow-up" aria-hidden="true"></i>
               <span><strong>Choose an image</strong> or drag it here</span>
-              <small>Image files up to 32 MB</small>
+              <small>Images up to 32 MB are compressed before upload. Animated GIFs are not supported.</small>
             </label>
             <div class="divider-label"><span>or use a URL</span></div>
             <div class="input-with-action">
@@ -253,7 +276,7 @@
       uploading = true;
       setError('');
       overlay.classList.remove('hidden');
-      stateLabel.textContent = 'Uploading…';
+      stateLabel.textContent = 'Compressing and uploading…';
       progressWrap.classList.remove('hidden');
       progress.style.width = '0%'; percent.textContent = '0%';
       dropZone.classList.add('is-uploading');
