@@ -72,7 +72,7 @@
       const name = String(r.artist || '').trim();
       if (!name) return;
       const key = name.toLowerCase();
-      const img = String(r.artist_image || '').trim() || String(r.thumbnail_url || '').trim();
+      const img = String(r.artist_image || '').trim();
       const desc = String(r.artist_description || '').trim();
       if (!map.has(key)) map.set(key, { artist: name, bn_artist: String(r.bn_artist || '').trim(), artist_image: img, artist_description: desc });
       else {
@@ -90,7 +90,7 @@
       const name = String(r.album || '').trim();
       if (!name) return;
       const key = name.toLowerCase();
-      const img = String(r.album_image || '').trim() || String(r.thumbnail_url || '').trim();
+      const img = String(r.album_image || '').trim();
       const desc = String(r.album_description || '').trim();
       if (!map.has(key)) map.set(key, { album: name, bn_album: String(r.bn_album || '').trim(), album_image: img, album_description: desc });
       else {
@@ -114,6 +114,7 @@
     const items = opts.items || [];
     const onSelect = opts.onSelect || (() => {});
     let active = -1;
+    let blurTimer;
 
     function allItems() { return items; }
 
@@ -169,7 +170,7 @@
       });
     }
 
-    input.addEventListener('focus', renderMenu);
+    input.addEventListener('focus', () => { window.clearTimeout(blurTimer); renderMenu(); });
     input.addEventListener('input', () => { syncHiddenFromInput(); active = -1; renderMenu(); if (opts.onLiveChange) opts.onLiveChange(input.value); });
     input.addEventListener('change', syncHiddenFromInput);
     input.addEventListener('keydown', (e) => {
@@ -192,7 +193,7 @@
       if (e.key === 'Escape') { menu.classList.add('hidden'); shell.classList.remove('is-open'); }
     });
     input.addEventListener('blur', () => {
-      window.setTimeout(() => {
+      blurTimer = window.setTimeout(() => {
         // commit current input to hidden if not empty
         syncHiddenFromInput();
         menu.classList.add('hidden');
@@ -660,7 +661,7 @@
               </div>
               <div class="combo-menu hidden" data-artist-menu role="listbox"></div>
             </div>
-            <span class="field-hint">Choose existing or type new. Selecting auto-fills Bangla artist.</span>
+            <span class="field-hint">Choose existing or type new. Selecting replaces the Bangla name, artist image and description with the saved details.</span>
           </div>
           <div class="field"><label class="field-label" for="track-bn-artist">Bangla Artist (bn_artist)</label><input class="form-input" id="track-bn-artist" name="bn_artist" value="${escapeHTML(record?.bn_artist || '')}" placeholder="বাংলা শিল্পী"></div>
         </div>
@@ -675,7 +676,7 @@
               </div>
               <div class="combo-menu hidden" data-album-menu role="listbox"></div>
             </div>
-            <span class="field-hint">Choose existing or type new. Selecting auto-fills Bangla album.</span>
+            <span class="field-hint">Choose existing or type new. Selecting replaces the Bangla name, album image and description with the saved details.</span>
           </div>
           <div class="field"><label class="field-label" for="track-bn-album">Bangla Album (bn_album)</label><input class="form-input" id="track-bn-album" name="bn_album" value="${escapeHTML(record?.bn_album || '')}" placeholder="বাংলা অ্যালবাম"></div>
         </div>
@@ -753,28 +754,16 @@
         form.querySelector('#track-bn-artist')?.addEventListener('input', debounce(updateArtistPlaceholder, 250));
         form.querySelector('#track-bn-album')?.addEventListener('input', debounce(updateAlbumPlaceholder, 250));
 
-        // Artist combobox: selecting fills bn_artist + existing image
+        // Selecting a different name must never leave details from the previous one.
+        // Empty saved fields deliberately clear old values; they remain editable.
         const artistCombo = mountSingleCombobox(modalRoot, {
           comboSelector: '[data-artist-combo]', hiddenSelector: '[data-artist-value]', shellSelector: '[data-artist-shell]', inputSelector: '.combo-query', menuSelector: '[data-artist-menu]',
           items: distinctArtists, initial: record?.artist || '',
           onSelect: (val) => {
-            const key = val.toLowerCase();
-            const found = artistMap.get(key);
-            if (found) {
-              if (found.bn_artist) {
-                const bnInput = form.querySelector('#track-bn-artist');
-                if (bnInput) bnInput.value = found.bn_artist;
-              }
-              // Auto place existing artist image if available and current field is empty (placeholder)
-              if (found.artist_image && !artistImage.getValue().url) {
-                artistImage.setValue({ url: found.artist_image });
-                NC.components.toast(`Artist image auto-filled from “${val}”.`, 'info');
-              }
-              if (found.artist_description) {
-                const desc = form.querySelector('#track-artist-description');
-                if (desc && !String(desc.value || '').trim()) desc.value = found.artist_description;
-              }
-            }
+            const found = artistMap.get(val.trim().toLowerCase());
+            form.querySelector('#track-bn-artist').value = found?.bn_artist || '';
+            form.querySelector('#track-artist-description').value = found?.artist_description || '';
+            artistImage.setValue(found?.artist_image ? { url: found.artist_image } : null);
             updateArtistPlaceholder();
           },
           onLiveChange: () => updateArtistPlaceholder()
@@ -783,22 +772,10 @@
           comboSelector: '[data-album-combo]', hiddenSelector: '[data-album-value]', shellSelector: '[data-album-shell]', inputSelector: '.combo-query', menuSelector: '[data-album-menu]',
           items: distinctAlbums, initial: record?.album || '',
           onSelect: (val) => {
-            const key = val.toLowerCase();
-            const found = albumMap.get(key);
-            if (found) {
-              if (found.bn_album) {
-                const bnInput = form.querySelector('#track-bn-album');
-                if (bnInput) bnInput.value = found.bn_album;
-              }
-              if (found.album_image && !albumImage.getValue().url) {
-                albumImage.setValue({ url: found.album_image });
-                NC.components.toast(`Album image auto-filled from “${val}”.`, 'info');
-              }
-              if (found.album_description) {
-                const desc = form.querySelector('#track-album-description');
-                if (desc && !String(desc.value || '').trim()) desc.value = found.album_description;
-              }
-            }
+            const found = albumMap.get(val.trim().toLowerCase());
+            form.querySelector('#track-bn-album').value = found?.bn_album || '';
+            form.querySelector('#track-album-description').value = found?.album_description || '';
+            albumImage.setValue(found?.album_image ? { url: found.album_image } : null);
             updateAlbumPlaceholder();
           },
           onLiveChange: () => updateAlbumPlaceholder()
