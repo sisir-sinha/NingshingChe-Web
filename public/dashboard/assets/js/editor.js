@@ -187,6 +187,9 @@
     const sourceButton = qs('[data-source-toggle]', element);
     let sourceMode = false;
     let quill = null;
+    let weaver = null;
+    const useWeaver = ['blog-content', 'ru-article-content'].includes(element.id);
+    if (useWeaver && !window.VisualWeaver) throw new Error('Visual Weaver could not load. Reload before editing; existing content has not been changed.');
     const mediaRecords = [];
     const initialMediaUrls = new Set();
 
@@ -245,6 +248,7 @@
 
     function rawValue() {
       if (sourceMode) return source.value;
+      if (weaver) return weaver.getValue();
       if (quill) return quill.root.innerHTML === '<p><br></p>' ? '' : quill.root.innerHTML;
       return host.innerHTML;
     }
@@ -255,7 +259,8 @@
 
     function setValue(value) {
       const clean = sanitizeHTML(value || '');
-      if (quill) quill.clipboard.dangerouslyPasteHTML(clean);
+      if (weaver) weaver.setValue(clean);
+      else if (quill) quill.clipboard.dangerouslyPasteHTML(clean);
       else host.innerHTML = clean;
       source.value = clean;
       updateCount(clean);
@@ -298,7 +303,63 @@
       }
     }
 
-    if (window.Quill && !options.preserveHtml) {
+    if (useWeaver) {
+      // Use Visual Weaver only for the two article editors; all other dashboard
+      // editors retain their existing behavior. The dashboard sanitizer remains
+      // authoritative for saved HTML and media accounting.
+      qs('[data-insert-table]', element).remove();
+      sourceButton.remove();
+      const extra = qs('.editor-toolbar-extra', element);
+      if (options.allowImages !== false) {
+        const upload = document.createElement('button');
+        upload.type = 'button'; upload.className = 'editor-extra-button';
+        upload.innerHTML = '<i class="fa-regular fa-image" aria-hidden="true"></i><span>Upload image to ImgBB</span>';
+        extra.prepend(upload);
+        upload.addEventListener('mousedown', (event) => event.preventDefault());
+        upload.addEventListener('click', async () => {
+          if (weaver.isCodeView) { NC.components.toast('Return to visual mode to insert an image.', 'warning'); return; }
+          const selection = window.getSelection();
+          const range = selection?.rangeCount && host.contains(selection.anchorNode) ? selection.getRangeAt(0).cloneRange() : null;
+          const result = await requestImage();
+          result.uploads.forEach((media) => registerMedia(media, true));
+          if (result.media?.url) {
+            registerMedia(result.media, result.media.provider === 'imgbb' && result.uploads.some((item) => item.url === result.media.url));
+            if (!weaver) return;
+            weaver.focus();
+            if (range && range.commonAncestorContainer.isConnected) { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range); weaver.saveSelection(); }
+            weaver.insertHTML(`<img src="${escapeHTML(result.media.url)}" alt="">`);
+          }
+          options.onMediaChange?.(activeMedia(), inactiveMedia());
+        });
+      }
+      const symbolButton = qs('[data-symbol-shortcut]', element);
+      symbolButton?.addEventListener('mousedown', (event) => event.preventDefault());
+      symbolButton?.addEventListener('click', async () => {
+        if (weaver.isCodeView) { NC.components.toast('Return to visual mode to insert a symbol.', 'warning'); return; }
+        const selection = window.getSelection();
+        const range = selection?.rangeCount && host.contains(selection.anchorNode) ? selection.getRangeAt(0).cloneRange() : null;
+        const symbols = ['☞','☛','»','➨','➜','⟶','➝','⇉','☐','✓','✔','❝','❞','❛','❜','‘','’','•','●','‣','❒','❏','◆','◨','⊳','▶'];
+        const selected = await editorDialog({ title: 'Special symbols', content: `<div class="symbol-grid">${symbols.map((symbol) => `<button type="button" data-symbol="${symbol}" aria-label="Insert ${symbol}">${symbol}</button>`).join('')}</div>`, confirmLabel: 'Close', onMount: (overlay) => { let value = ''; qsa('[data-symbol]', overlay).forEach((button) => button.addEventListener('click', () => { value = button.dataset.symbol; qs('[data-editor-dialog-apply]', overlay).click(); })); return () => value; } });
+        if (!selected) return;
+        if (!weaver) return;
+        weaver.focus();
+        if (range && range.commonAncestorContainer.isConnected) { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range); weaver.saveSelection(); }
+        weaver.insertHTML(selected);
+      });
+      // The built-in image dialog is disabled so image files use our ImgBB
+      // uploader and continue to participate in cleanup bookkeeping.
+      weaver = new window.VisualWeaver(host, {
+        mode: 'both', theme: 'auto', height: 500,
+        placeholder: options.placeholder || 'Start writing…',
+        disabledTools: ['image', 'video', 'font'],
+        onChange: () => {
+          if (!weaver) return;
+          setError(''); updateCount(rawValue());
+          options.onChange?.(getValue());
+          options.onMediaChange?.(activeMedia(), inactiveMedia());
+        }
+      });
+    } else if (window.Quill && !options.preserveHtml) {
       quill = new window.Quill(host, {
         theme: 'snow',
         placeholder: options.placeholder || 'Start writing…',
@@ -416,9 +477,11 @@
       host.addEventListener('input', () => { setError(''); updateCount(rawValue()); options.onChange?.(getValue()); options.onMediaChange?.(activeMedia(), inactiveMedia()); });
     }
 
-    sourceButton.setAttribute('aria-pressed', 'false');
-    sourceButton.addEventListener('click', toggleSource);
-    qs('[data-insert-table]', element).addEventListener('click', insertTable);
+    if (!useWeaver) {
+      sourceButton.setAttribute('aria-pressed', 'false');
+      sourceButton.addEventListener('click', toggleSource);
+      qs('[data-insert-table]', element).addEventListener('click', insertTable);
+    }
     source.addEventListener('input', () => {
       setError('');
       updateCount(source.value);
@@ -434,13 +497,13 @@
       getInactiveMedia: inactiveMedia,
       getSessionUploads: () => mediaRecords.filter((record) => record.session_upload).map(serializeMedia),
       getRemovedMedia: () => inactiveMedia().filter((record) => initialMediaUrls.has(record.url)),
-      focus: () => sourceMode ? source.focus() : (quill ? quill.focus() : host.focus()),
+      focus: () => sourceMode ? source.focus() : (weaver ? weaver.focus() : quill ? quill.focus() : host.focus()),
       validate: () => {
         const empty = !stripHTML(getValue());
         if (options.required && empty) { setError(`${options.label || 'Content'} is required.`); return false; }
         setError(''); return true;
       },
-      destroy: () => { quill = null; }
+      destroy: () => { weaver?.destroy(); weaver = null; quill = null; }
     });
   }
 

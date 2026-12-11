@@ -1629,3 +1629,7 @@ html[data-density="compact"] .article-cell > img, html[data-density="compact"] .
 #ru-article-content .editor-host-wrap { resize: vertical; height: 540px; min-height: 320px; overflow: auto; }
 #ru-article-content .editor-fallback { min-height: calc(100% - 54px); }
 #ru-article-content .editor-source { resize: vertical; min-height: 440px; }
+
+/* Visual Weaver manages its own resizable editing surface. */
+#blog-content .editor-host-wrap, #ru-article-content .editor-host-wrap { height: auto; min-height: 0; resize: none; overflow: visible; border: 0; }
+#blog-content .visual-weaver, #ru-article-content .visual-weaver { max-width: 100%; }
