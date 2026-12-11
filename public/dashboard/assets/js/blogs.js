@@ -263,13 +263,20 @@
     editorController?.destroy?.();
     root.innerHTML = `
       ${NC.components.pageHeader({ eyebrow: isEdit ? 'Edit article' : 'New article', title: isEdit ? record.title : 'Create a blog', description: 'Write, preview, and publish from a focused editorial workspace.', breadcrumb: [{ label: 'Blogs', route: 'blogs' }, { label: isEdit ? 'Edit' : 'New' }], actions: '<button type="button" class="btn btn-secondary" data-editor-cancel><i class="fa-regular fa-arrow-left" aria-hidden="true"></i>Back to blogs</button>' })}
-      <form id="blog-editor-form" class="blog-editor" novalidate>
+      <form id="blog-editor-form" class="blog-editor editorial-workspace" novalidate>
         <div class="blog-editor-main">
-          <section class="surface form-stack">
+          <section class="surface form-stack editorial-card editorial-intro">
+            <div class="editorial-section-heading"><div class="editorial-section-icon"><i class="fa-regular fa-pen-line" aria-hidden="true"></i></div><div><span class="editorial-kicker">01 / STORY</span><h2>Start with the essentials</h2><p>Give your article a clear title and an optional introduction.</p></div></div>
             ${isEdit ? '' : NC.importer.formControlHTML('blogs')}
             <div class="field"><label class="field-label" for="blog-title">Title <span aria-hidden="true">*</span></label><input class="title-input" id="blog-title" name="title" value="${escapeHTML(record?.title || '')}" placeholder="Enter an article title" autofocus required><p class="field-error hidden" data-field-error="title"></p></div>
             <div class="field"><label class="field-label" for="blog-subtitle">Subtitle</label><textarea class="subtitle-input" id="blog-subtitle" name="sub_title" rows="2" placeholder="Add context or a compelling standfirst">${escapeHTML(record?.sub_title || '')}</textarea></div>
+          </section>
+          <section class="surface form-stack editorial-card editorial-cover">
+            <div class="editorial-section-heading"><div class="editorial-section-icon"><i class="fa-regular fa-image" aria-hidden="true"></i></div><div><span class="editorial-kicker">02 / COVER</span><h2>Choose a cover image</h2><p>This image introduces your article across the site.</p></div></div>
             ${NC.media.imageUploaderHTML({ id: 'blog-hero-image', label: 'Hero image', hint: 'Choose a local image for ImgBB upload, or paste a direct image URL.' })}
+          </section>
+          <section class="surface form-stack editorial-card editorial-writing">
+            <div class="editorial-section-heading"><div class="editorial-section-icon"><i class="fa-regular fa-file-lines" aria-hidden="true"></i></div><div><span class="editorial-kicker">03 / CONTENT</span><h2>Write your article</h2><p>Format your story in the visual editor below.</p></div></div>
             ${NC.editor.editorHTML({ id: 'blog-content', label: 'Article content', hint: 'Use headings and short paragraphs for a readable magazine article.', required: true })}
           </section>
           <details class="surface advanced-panel mt-5" ${isEdit ? '' : 'open'}><summary><span><i class="fa-regular fa-sliders" aria-hidden="true"></i><strong>SEO & Advanced Options</strong></span><i class="fa-regular fa-chevron-down" aria-hidden="true"></i></summary><div class="advanced-content form-stack">
@@ -279,7 +286,7 @@
           </div></details>
         </div>
         <aside class="blog-editor-sidebar">
-          <section class="surface form-stack"><div class="surface-header compact"><div><p class="eyebrow">Publishing</p><h2>Article details</h2></div></div>
+          <section class="surface form-stack"><div class="surface-header compact"><div><p class="eyebrow">Publishing settings</p><h2>Article details</h2><p>Organize and prepare your story.</p></div></div>
             <div class="field"><label class="field-label" for="blog-status">Status</label><select class="form-select" id="blog-status" name="status"><option value="Draft" ${record?.status !== 'Publish' ? 'selected' : ''}>Draft</option><option value="Publish" ${record?.status === 'Publish' ? 'selected' : ''}>Publish</option></select></div>
             <div class="field"><label class="field-label" for="blog-category">Category <span aria-hidden="true">*</span></label><select class="form-select" id="blog-category" name="category_id" required><option value="">Choose a category</option>${selectOptions(categories, record?.category_id)}</select><p class="field-error hidden" data-field-error="category_id"></p></div>
             <div class="field"><label class="field-label" for="blog-author">Author <span aria-hidden="true">*</span></label><select class="form-select" id="blog-author" name="author_id" required><option value="">Choose an author</option>${selectOptions(authors, record?.author_id)}</select><p class="field-error hidden" data-field-error="author_id"></p></div>

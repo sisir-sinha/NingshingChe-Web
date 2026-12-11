@@ -632,17 +632,24 @@
       ${NC.components.pageHeader({
         eyebrow: isEdit ? 'Edit article' : 'New article',
         title: isEdit ? (record.title || 'Untitled article') : 'Add article for a registered user',
-        description: isEdit ? 'Edit the article exactly as the Blogs editor works. Changes stay linked to the reader’s app profile.' : 'Publish an article on behalf of an app user. It will appear under their profile in the Android app.',
+        description: isEdit ? 'Edit the article exactly as the Blogs editor works. Changes stay linked to the reader’s app profile.' : 'Prepare an article on behalf of a registered reader. Publishing makes it visible after editorial verification.',
         breadcrumb: [{ label: 'Registered users', route: 'registered-users' }, { label: 'Articles', route: 'ru-articles' }, { label: isEdit ? 'Edit' : 'New' }],
         actions: '<button type="button" class="btn btn-secondary" data-article-cancel><i class="fa-regular fa-arrow-left" aria-hidden="true"></i>Back to articles</button>'
       })}
-      ${converted ? `<div class="mb-5">${NC.components.notice(`This article was already converted to a blog${record.converted_blog_id ? '' : ' (status ' + escapeHTML(record.status) + ')'}. Edits here do not change the published blog.`, 'info')}</div>` : ''}
-      <form id="ru-article-editor" class="blog-editor" novalidate>
+      ${record?.converted_blog_id ? `<div class="mb-5">${NC.components.notice(`This article was already converted to a blog${record.converted_blog_id ? '' : ' (status ' + escapeHTML(record.status) + ')'}. Edits here do not change the published blog.`, 'info')}</div>` : ''}
+      <form id="ru-article-editor" class="blog-editor editorial-workspace" novalidate>
         <div class="blog-editor-main">
-          <section class="surface form-stack">
+          <section class="surface form-stack editorial-card editorial-intro">
+            <div class="editorial-section-heading"><div class="editorial-section-icon"><i class="fa-regular fa-pen-line" aria-hidden="true"></i></div><div><span class="editorial-kicker">01 / STORY</span><h2>Start with the essentials</h2><p>Give the reader’s article a clear title and an optional introduction.</p></div></div>
             <div class="field"><label class="field-label" for="ru-article-title">Title <span aria-hidden="true">*</span></label><input class="title-input" id="ru-article-title" name="title" value="${escapeHTML(draft.title || '')}" placeholder="Enter an article title" autofocus required><p class="field-error hidden" data-field-error="title"></p></div>
             <div class="field"><label class="field-label" for="ru-article-subtitle">Subtitle</label><textarea class="subtitle-input" id="ru-article-subtitle" name="content_title" rows="2" placeholder="Optional standfirst shown under the title">${escapeHTML(draft.content_title && draft.content_title !== draft.title ? draft.content_title : '')}</textarea></div>
+          </section>
+          <section class="surface form-stack editorial-card editorial-cover">
+            <div class="editorial-section-heading"><div class="editorial-section-icon"><i class="fa-regular fa-image" aria-hidden="true"></i></div><div><span class="editorial-kicker">02 / COVER</span><h2>Choose a cover image</h2><p>This image introduces the article across the site.</p></div></div>
             ${NC.media.imageUploaderHTML({ id: 'ru-article-thumbnail', label: 'Thumbnail', hint: 'Choose a local image for ImgBB upload, or paste a direct image URL.' })}
+          </section>
+          <section class="surface form-stack editorial-card editorial-writing">
+            <div class="editorial-section-heading"><div class="editorial-section-icon"><i class="fa-regular fa-file-lines" aria-hidden="true"></i></div><div><span class="editorial-kicker">03 / CONTENT</span><h2>Write the article</h2><p>Format the story in the visual editor below.</p></div></div>
             ${NC.editor.editorHTML({ id: 'ru-article-content', label: 'Article content', hint: 'Use headings and short paragraphs for a readable article.', required: true })}
           </section>
           <details class="surface advanced-panel mt-5"><summary><span><i class="fa-regular fa-sliders" aria-hidden="true"></i><strong>SEO &amp; Advanced Options</strong></span><i class="fa-regular fa-chevron-down" aria-hidden="true"></i></summary><div class="advanced-content form-stack">
@@ -652,7 +659,7 @@
           </div></details>
         </div>
         <aside class="blog-editor-sidebar">
-          <section class="surface form-stack"><div class="surface-header compact"><div><p class="eyebrow">Registered user</p><h2>Writer</h2></div></div>
+          <section class="surface form-stack"><div class="surface-header compact"><div><p class="eyebrow">Registered user</p><h2>Writer</h2><p>Article attribution and profile.</p></div></div>
             <div class="field"><label class="field-label" for="ru-article-user">App user <span aria-hidden="true">*</span></label><select class="form-select" id="ru-article-user" name="user_id" ${isEdit && draft.user_id ? '' : ''}><option value="">Choose a registered user</option>${userOptions.map((item) => `<option value="${escapeHTML(item.id)}" ${item.id === (draft.user_id || owner?.id) ? 'selected' : ''}>${escapeHTML(item.label)}</option>`).join('')}</select><p class="field-error hidden" data-field-error="user_id"></p><span class="field-hint">Writer details below follow the selected profile.</span></div>
             <div class="person-cell compact" data-article-user-card>${owner ? NC.utils.avatarHTML(displayName(owner), owner.avatar_url, 'person-avatar') : ''}<div><strong>${escapeHTML(owner ? displayName(owner) : 'No profile selected')}</strong><span>${escapeHTML(owner?.email || '')}</span></div></div>
             <dl class="details-list" data-writer-details>
@@ -660,13 +667,13 @@
             </dl>
 
           </section>
-          <section class="surface form-stack mt-5"><div class="surface-header compact"><div><p class="eyebrow">Review</p><h2>Status</h2></div></div>
+          <section class="surface form-stack mt-5"><div class="surface-header compact"><div><p class="eyebrow">Publishing settings</p><h2>Review &amp; status</h2><p>Organize and review this submission.</p></div></div>
             <div class="field"><label class="field-label" for="ru-article-category">Category</label><select class="form-select" id="ru-article-category" name="category_id"><option value="">Choose a category</option>${cache.categories.map((item) => `<option value="${escapeHTML(item.id)}" ${item.id === draft.category_id ? 'selected' : ''}>${escapeHTML(item.title)}</option>`).join('')}</select><span class="field-hint">Category is selected for editorial review; publishing requires approval.</span></div>
             <div class="field"><label class="field-label" for="ru-article-issue">নিংশিং চে issue year</label><input class="form-input" id="ru-article-issue" name="issue_year" inputmode="numeric" value="${escapeHTML(draft.issue_year || '')}" placeholder="e.g. 2026"><p class="field-error hidden" data-field-error="issue_year"></p></div>
             <div class="field"><label class="field-label" for="ru-article-slug">Blog slug</label><input class="form-input" id="ru-article-slug" name="slug" value="${escapeHTML(draft.slug || '')}" placeholder="Optional; generated when approved"><span class="field-hint">Checked when converted to a blog.</span></div>
             <fieldset class="field"><legend class="field-label">Homepage placement</legend><div class="check-list">${[['is_slider','Hero slider'],['is_feature','Featured article'],['is_special_article','Special article']].map(([field,label]) => `<label class="check-row"><input type="checkbox" name="${field}" ${draft[field] ? 'checked' : ''}><span class="check-control"><i class="fa-solid fa-check" aria-hidden="true"></i></span><span>${label}</span></label>`).join('')}</div></fieldset>
             <div class="field"><label class="field-label" for="ru-article-tags">Other tags</label><div class="tag-editor"><div class="tag-editor-chips" data-ru-tag-chips></div><input class="form-input" id="ru-article-tags" placeholder="Add a tag" autocomplete="off"><input type="hidden" name="tags" value="${escapeHTML(NC.utils.parseTags(draft.tags || []).join(', '))}"></div><span class="field-hint">Press comma, Enter or Tab to add; Backspace removes the last tag.</span></div>
-            <div class="field"><label class="field-label" for="ru-article-status">Status</label><select class="form-select" id="ru-article-status" name="status">${ARTICLE_STATUSES.map((status) => `<option value="${status}" ${status === (draft.status || 'Pending') ? 'selected' : ''}>${status}</option>`).join('')}</select><span class="field-hint">“Published” appears in the app only. To appear on the website, use “Approve &amp; convert to Blog” and choose Publish.</span></div>
+            <div class="field"><label class="field-label" for="ru-article-status">Status</label><select class="form-select" id="ru-article-status" name="status">${ARTICLE_STATUSES.map((status) => `<option value="${status}" ${status === (draft.status || 'Pending') ? 'selected' : ''}>${status}</option>`).join('')}</select><span class="field-hint">Published articles appear on the website and in the app. Pending articles remain private.</span></div>
             ${isEdit ? `<dl class="details-list"><div><dt>Submitted</dt><dd>${escapeHTML(formatDateTime(record.created_at))}</dd></div>${record.reviewed_at ? `<div><dt>Reviewed</dt><dd>${escapeHTML(formatDateTime(record.reviewed_at))}</dd></div>` : ''}${record.converted_blog_id && NC.auth.canAccess('blogs') ? `<div><dt>Blog</dt><dd><button type="button" class="table-link" data-open-converted="${escapeHTML(record.converted_blog_id)}">Open converted blog</button></dd></div>` : ''}</dl>` : ''}
           </section>
           <section class="surface mt-5"><p class="eyebrow mb-3">At a glance</p><div class="editor-summary"><div><span>Words</span><strong data-article-word-count>0</strong></div><div><span>Last saved</span><strong>${escapeHTML(record?.updated_at || record?.reviewed_at ? NC.utils.formatDate(record.updated_at || record.reviewed_at) : 'Not saved')}</strong></div></div></section>
@@ -676,7 +683,7 @@
           <button type="button" class="btn btn-secondary" data-article-preview><i class="fa-regular fa-eye" aria-hidden="true"></i>Preview</button>
           ${isEdit && canConvertArticle() && !converted && record.status !== 'Rejected' ? '<button type="button" class="btn btn-secondary" data-article-approve><i class="fa-regular fa-circle-check" aria-hidden="true"></i>Approve & convert to Blog</button>' : ''}
           <button type="button" class="btn btn-secondary" data-article-save="__keep__"><i class="fa-regular fa-floppy-disk" aria-hidden="true"></i>Save</button>
-          <button type="button" class="btn btn-primary" data-article-save="Published"><i class="fa-regular fa-paper-plane" aria-hidden="true"></i>Save & publish in app</button>
+          <button type="button" class="btn btn-primary" data-article-save="Published"><i class="fa-regular fa-paper-plane" aria-hidden="true"></i>Save & publish</button>
         </div></div>
       </form>`;
 
