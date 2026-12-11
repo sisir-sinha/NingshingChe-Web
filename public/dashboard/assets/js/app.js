@@ -89,6 +89,7 @@
     const nav = qs('#sidebar-navigation');
     if (!nav) return;
     nav.innerHTML = navigationHtml();
+    filterNavigation();
     nav.querySelectorAll('[data-nav-toggle]').forEach((button) => {
       button.addEventListener('click', () => {
         const open = button.classList.toggle('is-open');
@@ -96,6 +97,31 @@
         qs(`[data-nav-submenu="${button.dataset.navToggle}"]`, nav)?.classList.toggle('is-open', open);
       });
     });
+  }
+
+  // Filter only the routes already rendered after permission checks. Keep the
+  // community submenu's open state intact when the search is cleared.
+  function filterNavigation() {
+    const input = qs('#nav-filter');
+    const nav = qs('#sidebar-navigation');
+    if (!input || !nav) return;
+    const query = input.value.trim().toLocaleLowerCase();
+    let count = 0;
+    nav.querySelectorAll('.nav-group').forEach((group) => {
+      const parent = group.querySelector('[data-nav-toggle]');
+      const menu = group.querySelector('[data-nav-submenu]');
+      const parentMatch = Boolean(query && parent?.textContent.toLocaleLowerCase().includes(query));
+      let visible = 0;
+      group.querySelectorAll('[data-nav-route]').forEach((link) => {
+        const match = !query || parentMatch || link.textContent.toLocaleLowerCase().includes(query);
+        link.hidden = !match;
+        if (match) { visible++; count++; }
+      });
+      if (parent) parent.hidden = Boolean(query && !visible && !parentMatch);
+      if (menu) menu.classList.toggle('nav-search-open', Boolean(query && visible));
+      group.hidden = Boolean(query && !visible && !parentMatch);
+    });
+    qs('[data-nav-empty]')?.classList.toggle('hidden', !query || count > 0);
   }
 
   function firstAccessibleRoute() {
@@ -124,6 +150,8 @@
     });
     const item = NC_CONFIG.routes.find((entry) => entry.id === route);
     document.title = `${item?.label || 'Dashboard'} — ${NC_CONFIG.app.name}`;
+    const currentPage = qs('[data-current-page]');
+    if (currentPage) currentPage.textContent = item?.label || 'Dashboard';
   }
 
   function showLogin(reason = '') {
@@ -367,6 +395,7 @@
       NC.accessControl?.openOwnCredentials?.();
     }));
     qs('[data-theme-toggle]').addEventListener('click', toggleTheme);
+    qs('#nav-filter')?.addEventListener('input', filterNavigation);
     qsa('[data-sidebar-toggle]').forEach((button) => button.addEventListener('click', toggleSidebar));
     qs('#sidebar-overlay').addEventListener('click', closeSidebar);
     qs('[data-search-open]').addEventListener('click', openGlobalSearch);

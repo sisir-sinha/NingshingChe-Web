@@ -19,7 +19,7 @@
     ['submissions', 'Submitted Blogs', 'fa-file-pen', 'cyan'],
     ['videos', 'Videos', 'fa-video', 'pink'],
     ['music', 'Total Songs', 'fa-music', 'rose'],
-    ['articleViews', 'Total Article Views', 'fa-eye', 'sky'],
+    ['articleViews', 'Article views (sample)', 'fa-eye', 'sky'],
     ['profiles', 'Registered users', 'fa-user-group', 'teal'],
     // The forum, in the app's own words: threads, and the answers readers left on
     // them. Both follow the Forum menu rather than Analytics, so a moderator who
@@ -111,13 +111,15 @@
       <article class="metric-card metric-${tone}">
         <span class="metric-icon"><i class="fa-duotone fa-solid ${icon}" aria-hidden="true"></i></span>
         <div class="min-w-0"><p class="metric-label">${escapeHTML(label)}</p><p class="metric-value">${number(counts[key] || 0)}</p></div>
-        <span class="metric-detail"><i class="fa-regular fa-arrow-trend-up" aria-hidden="true"></i>Live data</span>
+        <span class="metric-detail">${key === 'articleViews' ? 'Up to 1,000 recent blogs' : 'Current total'}</span>
       </article>`;
   }
 
   function quickActions() {
     const actions = [
       ['blogs', 'new', 'Add Blog', 'fa-plus', 'primary'],
+      ['ru-articles', '', 'Reader articles', 'fa-file-pen', ''],
+      ['ru-messages', '', 'Reader messages', 'fa-messages', ''],
       ['authors', 'new', 'Add Author', 'fa-user-plus', ''],
       ['categories', 'new', 'Add Category', 'fa-layer-plus', ''],
       ['galleries', 'new', 'Add Gallery', 'fa-image-polaroid', ''],
@@ -125,7 +127,8 @@
       ['submissions', '', 'Review Submissions', 'fa-file-magnifying-glass', ''],
       ['videos', 'new', 'Add Video', 'fa-video-plus', ''],
       ['music', 'new', 'Add Track', 'fa-music', ''],
-      ['forum', '', 'Review the forum', 'fa-comment-dots', '']
+      ['forum', '', 'Review the forum', 'fa-comment-dots', ''],
+      ['reports', '', 'Review reports', 'fa-flag', '']
     ].filter(([route]) => NC.auth.canAccess(route));
     if (!actions.length) return emptyState({ icon: 'fa-shield-lock', title: 'No content actions assigned', description: 'A Super Admin can add content menus to your role.' });
     return `<div class="quick-actions">${actions.map(([route, action, label, icon, tone]) => `
@@ -175,6 +178,9 @@
       { count: data.counts.forumHidden, label: 'forum threads hidden from readers', route: 'forum', filter: 'Unpublish', icon: 'fa-comments', tone: 'rose' }
     ].filter((item) => NC.auth.canAccess(item.route));
     if (!items.length) return emptyState({ icon: 'fa-shield-lock', title: 'No review queues assigned', description: 'Your role does not include Blogs, Comments, or Submit Blogs.' });
+    if (!items.some((item) => item.count) && data.errors.some((entry) => ['blogs', 'comments', 'submissions', 'forum'].includes(entry.key))) {
+      return `<div class="notice notice-warning"><i class="fa-regular fa-circle-exclamation" aria-hidden="true"></i><span>Some queues could not be loaded. Refresh before assuming all work is complete.</span></div>`;
+    }
     if (!items.some((item) => item.count)) {
       return `<div class="all-clear"><span><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span><div><strong>Editorial queue is clear</strong><p>There is no pending content that needs attention.</p></div></div>`;
     }
@@ -437,15 +443,17 @@
         actions: `<button type="button" class="btn btn-secondary" data-refresh-dashboard><i class="fa-regular fa-arrows-rotate" aria-hidden="true"></i>Refresh</button>${!analyticsOnly && NC.auth.canAccess('blogs') ? '<button type="button" class="btn btn-primary" data-quick-route="blogs" data-quick-action="new"><i class="fa-regular fa-plus" aria-hidden="true"></i>New blog</button>' : ''}`
       })}
       ${errorBanner}
+      ${analyticsOnly ? '' : `
+        <section class="dashboard-columns dashboard-priority">
+          <article class="surface dashboard-actions-card"><div class="surface-header"><div><p class="eyebrow">YOUR WORKSPACE</p><h2>What would you like to do?</h2><p>Jump straight into the tools you use most.</p></div></div>${quickActions()}</article>
+          <article class="surface dashboard-attention-card"><div class="surface-header"><div><p class="eyebrow">EDITORIAL QUEUE</p><h2>Needs attention</h2><p>Review work waiting for your team.</p></div></div>${attentionPanel(data)}</article>
+        </section>`}
+      <div class="dashboard-section-heading"><div><p class="eyebrow">WORKSPACE OVERVIEW</p><h2>Content at a glance</h2></div><span>Counts from your available sources</span></div>
       ${metrics.length ? `<section class="metrics-grid" aria-label="Content metrics">${metrics.map((item) => metricCard(item, data.counts)).join('')}</section>` : `<section class="surface">${emptyState({ icon: 'fa-shield-lock', title: 'No data menus assigned', description: 'Your Dashboard access is active. A Super Admin can add content or Analytics access to this role.' })}</section>`}
+      ${analyticsOnly ? '' : `<section class="surface mt-6"><div class="surface-header"><div><p class="eyebrow">At a glance</p><h2>Latest content</h2></div></div>${latestCards(data)}</section>`}
       ${chartCards ? `<section class="dashboard-chart-grid mt-6">${chartCards}</section>` : ''}
       ${canAnalyze ? readersSection() : ''}
       ${analyticsOnly ? '' : `
-        <section class="dashboard-columns mt-6">
-          <article class="surface"><div class="surface-header"><div><p class="eyebrow">Get things done</p><h2>Quick actions</h2></div></div>${quickActions()}</article>
-          <article class="surface"><div class="surface-header"><div><p class="eyebrow">Editorial queue</p><h2>Needs attention</h2></div></div>${attentionPanel(data)}</article>
-        </section>
-        <section class="surface mt-6"><div class="surface-header"><div><p class="eyebrow">At a glance</p><h2>Latest content</h2></div></div>${latestCards(data)}</section>
         <section class="surface mt-6"><div class="surface-header"><div><p class="eyebrow">Live feed</p><h2>Recent activity</h2></div><button type="button" class="btn btn-ghost btn-sm" data-refresh-dashboard><i class="fa-regular fa-rotate" aria-hidden="true"></i>Refresh</button></div>${recentActivity(data)}</section>
         ${forumPanel(data)}`}
     `;
