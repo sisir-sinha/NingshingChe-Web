@@ -342,6 +342,7 @@
         </div>
         <div class="db-tabs" role="tablist" aria-label="Database views">
           ${[['data', 'fa-table', 'Data'], ['schema', 'fa-columns-3', 'Schema'], ['diagram', 'fa-diagram-project', 'Diagram']]
+            .concat((NC.dbAccess?.tabs || []).map((tab) => [tab.id, tab.icon, tab.label]))
             .map(([id, icon, label]) => `
               <button type="button" role="tab" aria-selected="${activeTab === id}" class="db-tab ${activeTab === id ? 'is-active' : ''}" data-db-tab="${id}">
                 <i class="fa-regular ${icon}" aria-hidden="true"></i>${label}
@@ -364,7 +365,8 @@
     content.innerHTML = tableHeaderHtml() + (
       activeTab === 'data' ? dataTabHtml()
       : activeTab === 'schema' ? schemaTabHtml()
-      : diagramTabHtml()
+      : activeTab === 'diagram' ? diagramTabHtml()
+        : (NC.dbAccess?.render(activeTab, activeTable) || '')
     );
     bindContent(content);
   }
@@ -954,6 +956,8 @@
       button.addEventListener('click', loadRows);
     });
 
+    if (NC.dbAccess && ['access', 'draft'].includes(activeTab)) NC.dbAccess.bind(activeTab, activeTable, content);
+
     const searchInput = content.querySelector('[data-db-search]');
     if (searchInput) {
       searchInput.addEventListener('input', () => {
@@ -1053,7 +1057,8 @@
     root = container;
     const params = context.params || new URLSearchParams();
     activeTable = schema.byName[params.get('table')] || schema.byName.blogs;
-    activeTab = ['data', 'schema', 'diagram'].includes(params.get('tab')) ? params.get('tab') : 'data';
+    const known = ['data', 'schema', 'diagram'].concat((NC.dbAccess?.tabs || []).map((tab) => tab.id));
+    activeTab = known.includes(params.get('tab')) ? params.get('tab') : 'data';
     query = '';
     page = 1;
     rows = [];
@@ -1081,5 +1086,9 @@
     loadCounts();
   }
 
-  NC.views.database = { render };
+  NC.views.database = {
+    render,
+    /** Used by NC.dbAccess after a draft is kept or removed. */
+    refreshTab() { renderContent(); }
+  };
 })(window.NC);

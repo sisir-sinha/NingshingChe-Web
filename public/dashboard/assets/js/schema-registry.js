@@ -5861,6 +5861,183 @@
     "audit": false,
     "relationships": [],
     "referencedBy": []
+  },
+  {
+    "name": "app_announcements",
+    "label": "app_announcements",
+    "group": "Other",
+    "icon": "fa-table",
+    "kind": "table",
+    "description": "",
+    "pk": [
+      "id"
+    ],
+    "columns": [
+      {
+        "name": "id",
+        "type": "u",
+        "nullable": false,
+        "pk": true,
+        "default": "gen_random_uuid()",
+        "unique": false,
+        "check": null,
+        "editable": true
+      },
+      {
+        "name": "kind",
+        "type": "t",
+        "nullable": false,
+        "pk": false,
+        "default": "'greeting'",
+        "unique": false,
+        "check": "kind in ('festival', 'notice', 'greeting', 'custom')",
+        "editable": true
+      },
+      {
+        "name": "title",
+        "type": "t",
+        "nullable": false,
+        "pk": false,
+        "default": null,
+        "unique": false,
+        "check": "char_length(btrim(title)) between 1 and 150",
+        "editable": true
+      },
+      {
+        "name": "body",
+        "type": "t",
+        "nullable": false,
+        "pk": false,
+        "default": "''",
+        "unique": false,
+        "check": "char_length(body) <= 2000",
+        "editable": true
+      },
+      {
+        "name": "html",
+        "type": "t",
+        "nullable": false,
+        "pk": false,
+        "default": "''",
+        "unique": false,
+        "check": "char_length(html) <= 200000",
+        "editable": true
+      },
+      {
+        "name": "image_url",
+        "type": "t",
+        "nullable": false,
+        "pk": false,
+        "default": "''",
+        "unique": false,
+        "check": "char_length(image_url) <= 2048",
+        "editable": true
+      },
+      {
+        "name": "video_url",
+        "type": "t",
+        "nullable": false,
+        "pk": false,
+        "default": "''",
+        "unique": false,
+        "check": "char_length(video_url) <= 2048",
+        "editable": true
+      },
+      {
+        "name": "action_label",
+        "type": "t",
+        "nullable": false,
+        "pk": false,
+        "default": "''",
+        "unique": false,
+        "check": "char_length(action_label) <= 60",
+        "editable": true
+      },
+      {
+        "name": "action_url",
+        "type": "t",
+        "nullable": false,
+        "pk": false,
+        "default": "''",
+        "unique": false,
+        "check": "char_length(action_url) <= 2048",
+        "editable": true
+      },
+      {
+        "name": "is_active",
+        "type": "b",
+        "nullable": false,
+        "pk": false,
+        "default": "true",
+        "unique": false,
+        "check": null,
+        "editable": true
+      },
+      {
+        "name": "priority",
+        "type": "i",
+        "nullable": false,
+        "pk": false,
+        "default": "0",
+        "unique": false,
+        "check": null,
+        "editable": true
+      },
+      {
+        "name": "starts_at",
+        "type": "t",
+        "nullable": true,
+        "pk": false,
+        "default": null,
+        "unique": false,
+        "check": null,
+        "editable": true
+      },
+      {
+        "name": "ends_at",
+        "type": "t",
+        "nullable": true,
+        "pk": false,
+        "default": null,
+        "unique": false,
+        "check": null,
+        "editable": true
+      },
+      {
+        "name": "created_by",
+        "type": "u",
+        "nullable": true,
+        "pk": false,
+        "default": null,
+        "unique": false,
+        "check": null,
+        "editable": true
+      },
+      {
+        "name": "created_at",
+        "type": "t",
+        "nullable": false,
+        "pk": false,
+        "default": "now()",
+        "unique": false,
+        "check": null,
+        "editable": true
+      },
+      {
+        "name": "updated_at",
+        "type": "t",
+        "nullable": false,
+        "pk": false,
+        "default": "now()",
+        "unique": false,
+        "check": null,
+        "editable": true
+      }
+    ],
+    "audit": false,
+    "relationships": [],
+    "referencedBy": [],
+    "migration": "055_app_announcements.sql"
   }
 ];
 

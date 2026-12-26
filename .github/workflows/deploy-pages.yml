@@ -34,6 +34,11 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Install dependencies
         run: npm ci
+      # The Database page renders two generated maps; this refuses to deploy a copy
+      # that is truncated, invalid, or out of step with the schema registry.
+      - name: Check the dashboard's database maps
+        run: |
+          node scripts/check-database-maps.mjs
       - name: Build
         # base_path is "/NingshingChe-Web" on github.io and "" on a custom domain
         run: npm run build
