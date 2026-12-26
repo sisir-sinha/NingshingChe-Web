@@ -135,6 +135,12 @@
       // can open Settings can edit language files, and there is no separate
       // 'languages' key for the database to validate.
       { id: 'languages', label: 'Languages', icon: 'fa-language', group: 'system', permission: 'settings' },
+      // The whole database on one page: every table, every field, every row.
+      // It borrows the Settings permission for the same reason Languages does —
+      // a raw editor belongs to whoever can change the site's configuration,
+      // and a new permission key would have to be added to the database's
+      // allow-list before it could be granted to a role.
+      { id: 'database', label: 'Database', icon: 'fa-database', group: 'system', permission: 'settings' },
       { id: 'access-control', label: 'Users & Roles', icon: 'fa-user-shield', group: 'system' }
     ])
   });
