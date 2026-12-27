@@ -4,23 +4,50 @@ The site is a Vue 3 + TypeScript SPA built by Vite, with the database behind
 `/api` — serverless functions that hold the Supabase service key. The browser
 never receives a database key.
 
-## 1. Import the project
+## 0. What is already done
+
+The project exists on Vercel: **`ningshingche-web`**
+(`prj_w8xNVZoxIRT6XaXbZcgqJqOl4ezq`, team `team_5plbhugbgUiDUeDJWevmYdKf`), with
+framework `vite`, build command `npm run build`, output `dist`, and these
+variables set for Production, Preview and Development:
+
+| Name | Value |
+|---|---|
+| `SUPABASE_URL` | `https://slcpvmpsynkqdozvlsii.supabase.co` |
+| `API_ALLOWED_ORIGINS` | `https://ningshingche.com,https://www.ningshingche.com,https://ningshingche-web.vercel.app` |
+| `AUTH_TOKEN_TTL_SECONDS` | `900` |
+
+Two steps are left, and both need you rather than an automated token:
+
+1. **Connect the repository.** Linking it failed with
+   `You need admin or write access to the repository "NingshingChe-Web"` — the
+   Vercel GitHub app is not installed on that repository. Do one of:
+   - GitHub → **Settings → Applications → Vercel → Configure → Repository
+     access** → allow `sisir-sinha/NingshingChe-Web`, then Vercel → project
+     **Settings → Git → Connect Repository**; or
+   - `npx vercel link` then `npx vercel --prod` from a clone on your machine.
+2. **Add the two secrets** (`SUPABASE_SERVICE_ROLE_KEY`, `AUTH_JWT_SECRET`) — see
+   the next section. Until they exist, `/api` answers 503 and every content
+   page shows its error state.
+
+## 1. Import the project (if you recreate it instead)
 
 1. Vercel → **Add New → Project** → import `sisir-sinha/NingshingChe-Web`.
 2. Framework preset: **Vite** (already in `vercel.json`).
 3. Node version: **22.x** (Vercel's default; `package.json` requires `>=22`).
 
-## 2. Set the environment variables
+## 2. Set the two secrets
 
-Project → **Settings → Environment Variables**, for Production *and* Preview:
+Project → **Settings → Environment Variables**, tick Production, Preview and
+Development, and mark both as **Sensitive**:
 
-| Name | Value | Secret? |
-|---|---|---|
-| `SUPABASE_URL` | `https://slcpvmpsynkqdozvlsii.supabase.co` | no |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Settings → API → `service_role` | **yes** |
-| `AUTH_JWT_SECRET` | any long random string (`openssl rand -hex 32`) | **yes** |
-| `AUTH_TOKEN_TTL_SECONDS` | `900` (optional) | no |
-| `API_ALLOWED_ORIGINS` | empty, unless another origin calls the API | no |
+| Name | Value |
+|---|---|
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Settings → API keys → `service_role` |
+| `AUTH_JWT_SECRET` | `openssl rand -base64 48` — a fresh random string, not reused |
+
+Neither is ever read by the browser and neither belongs in git or in a chat
+message; `.env.example` carries only empty placeholders.
 
 Then **Deploy**. `GET /api/health` answers `{"ok":true,"configured":true}` when
 both secrets are present; when one is missing it answers 503 naming the
