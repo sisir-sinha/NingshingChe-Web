@@ -108,8 +108,15 @@ function clean(node: Element, doc: Document): void {
   }
 }
 
+/**
+ * A full document, not a bare `<body>` fragment: the lightweight DOM used for
+ * server rendering treats a fragment starting with `<body>` as nested content
+ * and hands back an empty body, which would silently strip every article.
+ */
+const wrap = (html: string) => `<!doctype html><html><body>${html}</body></html>`;
+
 export function sanitizeHtml(html: string): string {
-  const doc = new DOMParser().parseFromString(`<body>${html ?? ''}</body>`, 'text/html');
+  const doc = new DOMParser().parseFromString(wrap(html ?? ''), 'text/html');
   clean(doc.body, doc);
   return doc.body.innerHTML;
 }
@@ -126,7 +133,7 @@ export function textToHtml(text: string): string {
 
 /** HTML → its text, for descriptions and excerpts. */
 export function htmlToText(html: string): string {
-  const doc = new DOMParser().parseFromString(`<body>${html ?? ''}</body>`, 'text/html');
+  const doc = new DOMParser().parseFromString(wrap(html ?? ''), 'text/html');
   return (doc.body.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 

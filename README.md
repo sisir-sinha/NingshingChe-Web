@@ -67,6 +67,18 @@ npm run test:dashboard   # 37 tests: the Database console and its data tools
 npm run build            # everything above must pass before this finishes
 ```
 
+## Two hosts, two ways of rendering the same pages
+
+| Host | How a page arrives |
+| --- | --- |
+| **Vercel** (the domain) | rendered per request by `api/ssr.ts`, cached 60s at the edge — always current |
+| **GitHub Pages** (fallback) | rendered at build time by `npm run prerender` into 247 documents, one per URL |
+
+Neither uses hash routing: every URL is a real path (`/forum`, `/2026/12/slug.kehem`),
+there is no `#/` anywhere, and the router uses the History API. On Vercel, links are
+client-side navigations; on the static host every link is an ordinary page request,
+because there is no API behind it to fetch from.
+
 ## Deploying
 
 Vercel is the deployment: static assets from `dist/`, `api/[...path].ts` for the

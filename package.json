@@ -17,7 +17,8 @@
     "test:api": "tsc -p tsconfig.server.json && node --test tests/api.test.mjs",
     "build:client": "vite build",
     "build:server": "SSR_BUILD=1 vite build",
-    "test:ssr": "npm run build:server && node scripts/ssr-template.mjs && node --test tests/ssr.test.mjs"
+    "test:ssr": "npm run build:server && node scripts/ssr-template.mjs && node --test tests/ssr.test.mjs",
+    "prerender": "node scripts/prerender.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",

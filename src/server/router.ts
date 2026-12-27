@@ -40,7 +40,14 @@ const routes: Route[] = [
     method: 'GET',
     pattern: /^\/api\/health$/,
     handler: async ({ env }) => ({
-      body: { ok: true, configured: Boolean(env.serviceKey && env.jwtSecret), env: env.nodeEnv },
+      body: {
+        ok: true,
+        // `configured` is about staff features: reads work with the publishable
+        // key alone, sign-in and the console need both secrets.
+        configured: Boolean(env.serviceKey && env.jwtSecret),
+        public_reads: Boolean(env.serviceKey || env.publicKey),
+        env: env.nodeEnv,
+      },
       cache: 0,
     }),
   },

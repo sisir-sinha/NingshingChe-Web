@@ -13,6 +13,8 @@ export interface Head {
   type: 'website' | 'article';
   image?: string;
   publishedTime?: string;
+  /** Search results and the console stay out of the index. */
+  noindex?: boolean;
 }
 
 export interface RenderContext {

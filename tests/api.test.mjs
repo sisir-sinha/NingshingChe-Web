@@ -155,12 +155,39 @@ test('login needs a username and a password before it touches the database', asy
   }
 });
 
-test('a deploy without its secrets says which variable is missing', async () => {
+test('a deploy with no secrets still serves public reads, and says what staff features need', async () => {
   const bare = readEnv({});
   assert.deepEqual([...missingEnv(bare)], ['SUPABASE_SERVICE_ROLE_KEY', 'AUTH_JWT_SECRET']);
-  const response = await call('GET', '/api/public/home', { env: bare });
-  assert.equal(response.status, 503);
-  assert.match(response.body.error.message, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.ok(bare.publicKey, 'the publishable key is public by design and always available');
+
+  const stub = stubFetch([]);
+  try {
+    const read = await call('GET', '/api/public/home', { env: bare });
+    assert.equal(read.status, 200, 'public reads do not wait for a secret');
+    assert.equal(stub.calls.length > 0, true, 'and they do reach the database');
+  } finally {
+    stub.restore();
+  }
+
+  const staff = await call('GET', '/api/admin/schema', {
+    env: bare,
+    headers: { authorization: `Bearer ${token({ sid: 's' })}` },
+  });
+  assert.equal(staff.status, 503);
+  assert.match(staff.body.error.message, /SUPABASE_SERVICE_ROLE_KEY/);
+});
+
+test('public reads use the publishable key when there is no service key, and never the reverse', async () => {
+  const bare = readEnv({ SUPABASE_SERVICE_ROLE_KEY: '' });
+  const stub = stubFetch([]);
+  try {
+    await call('GET', '/api/public/articles', { env: bare, query: { limit: '3' } });
+    const key = stub.calls[0].init.headers.apikey;
+    assert.equal(key, bare.publicKey);
+    assert.equal(key.includes('service'), false);
+  } finally {
+    stub.restore();
+  }
 });
 
 // ------------------------------------------------------- what the API exposes

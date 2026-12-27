@@ -44,11 +44,20 @@ jobs:
         run: npm run build
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          # Pages cannot run a function: links become real page requests and the
+          # pages are rendered ahead of time below.
+          VITE_STATIC_HOST: '1'
+      - name: Render every page to HTML
+        # The static host serves documents, so each public URL is rendered here
+        # from the same bundle api/ssr.ts uses on Vercel.
+        run: npm run prerender
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}/
       - name: Validate social metadata
         run: npm run test:metadata
-      - name: SPA fallback for deep links
-        # GitHub Pages serves 404.html for unknown paths; the router takes over from there.
-        run: cp dist/index.html dist/404.html
+      - name: 404 document
+        # prerender writes dist/404.html; if it ever does not, fall back to the shell.
+        run: test -f dist/404.html || cp dist/index.html dist/404.html
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

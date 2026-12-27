@@ -1,8 +1,8 @@
 import { ApiError, badRequest } from './errors.js';
-import type { Env } from './env.js';
+import { readKey, type Env } from './env.js';
 
 /**
- * The only place the service-role key is used.
+ * The only place a database key is used.
  *
  * PostgREST is reached directly rather than through supabase-js: one fetch, no
  * client library on the server, and no chance of a key ending up in an error
@@ -29,8 +29,8 @@ export class Db {
 
   private headers(session?: string, extra: Record<string, string> = {}): Record<string, string> {
     return {
-      apikey: this.env.serviceKey,
-      Authorization: `Bearer ${this.env.serviceKey}`,
+      apikey: readKey(this.env),
+      Authorization: `Bearer ${readKey(this.env)}`,
       Accept: 'application/json',
       'Accept-Profile': 'public',
       ...(session ? { 'x-dashboard-session': session } : {}),

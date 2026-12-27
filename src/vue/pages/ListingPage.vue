@@ -43,7 +43,7 @@ const { data, status, error, reload } = useAsync(
   [params]
 );
 
-useMeta(() => ({ title: heading.value, path: route.path }));
+useMeta(() => ({ title: heading.value, path: route.path, noindex: props.mode === 'search' }));
 
 watch(page, (value) => {
   void router.replace({ query: { ...route.query, page: value > 1 ? String(value) : undefined } });

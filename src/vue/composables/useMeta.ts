@@ -21,6 +21,7 @@ export interface Meta {
   path?: string;
   type?: 'website' | 'article';
   publishedTime?: string;
+  noindex?: boolean;
 }
 
 function resolveHeadOf(meta: Meta) {
@@ -31,6 +32,7 @@ function resolveHeadOf(meta: Meta) {
     type: meta.type ?? 'website',
     image: meta.image,
     publishedTime: meta.publishedTime,
+    noindex: meta.noindex,
   };
 }
 

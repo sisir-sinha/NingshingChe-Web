@@ -63,7 +63,7 @@ Development, and mark both as **Sensitive**:
 
 | Name | Value |
 |---|---|
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Settings → API keys → `service_role` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Settings → API keys → `service_role` — *public pages render without it; staff sign-in and the console need it* |
 | `AUTH_JWT_SECRET` | `openssl rand -base64 48` — a fresh random string, not reused |
 
 Neither is ever read by the browser and neither belongs in git or in a chat
@@ -85,6 +85,21 @@ error with a retry button. To make the Pages copy work in the meantime, set
 `VITE_API_BASE=https://<your-app>.vercel.app` as a build variable in the Pages
 workflow and the static copy will call the Vercel API cross-origin (add that
 origin to `API_ALLOWED_ORIGINS`).
+
+## 3b. The GitHub Pages copy
+
+Pages cannot run a function, so that workflow renders every public URL at build
+time instead (`npm run prerender`) and the client does full page loads there.
+Build it with:
+
+```bash
+VITE_STATIC_HOST=1 npm run build
+npm run prerender      # 247 documents, one per URL, plus dist/404.html
+```
+
+Those pages are rendered from the same `ssr-dist/` bundle the Vercel function
+imports, and reading uses the publishable key when no service key is present, so
+CI needs no secrets.
 
 ## 4. What is protected, and how
 

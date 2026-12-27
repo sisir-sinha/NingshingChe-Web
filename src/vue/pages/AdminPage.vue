@@ -13,7 +13,7 @@ import type { StaffUser } from '../types';
  * asks the database to re-check the session — so revoking a session stops a
  * live tab immediately. No database key exists in this bundle.
  */
-useMeta(() => ({ title: 'কোষাধ্যক্ষ', path: '/admin' }));
+useMeta(() => ({ title: 'কোষাধ্যক্ষ', path: '/admin', noindex: true }));
 
 interface Column { name: string; type: string; pk?: boolean; nullable?: boolean }
 interface Row { [key: string]: unknown }

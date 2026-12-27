@@ -27,5 +27,22 @@ const host = document.getElementById('app');
 const rendered = Object.keys(state).length > 0 && Boolean(host?.childElementCount);
 const app = rendered ? createSSRApp(App) : createApp(App);
 
-app.use(createAppRouter(createWebHistory(import.meta.env.BASE_URL)));
+const router = createAppRouter(createWebHistory(import.meta.env.BASE_URL));
+
+/**
+ * On the static host every page is a document rendered at build time and there
+ * is no API behind it, so a client-side navigation could only fail. Links become
+ * ordinary page requests there; on Vercel (where pages are rendered per request)
+ * they stay instant, client-side navigations.
+ */
+if (import.meta.env.VITE_STATIC_HOST === '1') {
+  router.beforeEach((to, from) => {
+    if (!from.name || to.fullPath === from.fullPath) return true;
+    if (to.path === from.path && to.hash) return true;
+    window.location.assign(router.resolve(to).href);
+    return false;
+  });
+}
+
+app.use(router);
 void app.mount('#app');

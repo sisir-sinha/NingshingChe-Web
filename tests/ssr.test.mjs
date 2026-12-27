@@ -90,6 +90,20 @@ test('the server only ever routes public reads', { skip }, async () => {
   );
 });
 
+test('article HTML is sanitised on the server, not stripped', { skip }, async () => {
+  const app = await renderer();
+  const out = app.sanitizeHtml(
+    '<p>হ্যালো <strong>বন্ধু</strong></p><script>alert(1)</script><img src="javascript:x">' +
+      '<a href="https://example.com">লিংক</a><h1>শিরোনাম</h1>'
+  );
+  assert.match(out, /হ্যালো/, 'the text survives — an empty body here would blank every article');
+  assert.match(out, /<strong>বন্ধু<\/strong>/);
+  assert.equal(/<script/i.test(out), false, 'no script survives');
+  assert.equal(/javascript:/i.test(out), false, 'no javascript: URL survives');
+  assert.match(out, /rel="noopener nofollow"/, 'outbound links are hardened');
+  assert.match(out, /<h2>শিরোনাম<\/h2>/, 'an in-article h1 becomes an h2');
+});
+
 test('no secret reaches the HTML', { skip }, async () => {
   const { doc } = await renderPage('/');
   assert.equal(doc.includes('test-service-role-key-do-not-print'), false);

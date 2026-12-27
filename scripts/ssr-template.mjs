@@ -7,6 +7,15 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const html = await readFile('dist/index.html', 'utf8');
+
+// prerender (the static host) replaces dist/index.html with a rendered page. If
+// this ever runs after that, the "shell" would be a finished document and every
+// render would silently return the home page — so refuse, loudly.
+for (const marker of ['<!--app-html-->', '<!--app-state-->', '<!--head:start-->']) {
+  if (!html.includes(marker)) {
+    throw new Error(`dist/index.html has no ${marker}: the client build must run before this (and prerender after).`);
+  }
+}
 await mkdir('ssr-dist', { recursive: true });
 await writeFile(
   'ssr-dist/template.mjs',
