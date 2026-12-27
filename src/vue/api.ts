@@ -108,6 +108,13 @@ async function request<T>(method: 'GET' | 'POST', path: string, options: { param
     return result.body as T;
   }
 
+  // The prerendered copy on the static host has no API behind it. Rather than
+  // firing requests that can only 404, secondary reads (comments, related links)
+  // say so quietly — the page they are on is already complete.
+  if (!BASE && import.meta.env.VITE_STATIC_HOST === '1') {
+    throw new ApiError(0, 'This copy of the site has no API; open ningshingche.com for live data.', 'offline');
+  }
+
   let response: Response;
   try {
     response = await fetch(BASE ? `${BASE}${target}` : target, {
