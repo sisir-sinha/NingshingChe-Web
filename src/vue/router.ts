@@ -7,7 +7,13 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 const routes: RouteRecordRaw[] = [
   { path: '/', name: 'home', component: () => import('./pages/HomePage.vue') },
   { path: '/recent', name: 'recent', component: () => import('./pages/ListingPage.vue'), props: { mode: 'recent' } },
-  { path: '/featured', name: 'featured', component: () => import('./pages/ListingPage.vue'), props: { mode: 'featured' } },
+  {
+    path: '/featured',
+    alias: ['/ফিচার্ড'],
+    name: 'featured',
+    component: () => import('./pages/ListingPage.vue'),
+    props: { mode: 'featured' },
+  },
   { path: '/category/:name', name: 'category', component: () => import('./pages/ListingPage.vue'), props: (route) => ({ mode: 'category', name: String(route.params.name) }) },
   { path: '/tag/:name', name: 'tag', component: () => import('./pages/ListingPage.vue'), props: (route) => ({ mode: 'tag', name: String(route.params.name) }) },
   { path: '/author/:name', name: 'author', component: () => import('./pages/ListingPage.vue'), props: (route) => ({ mode: 'author', name: String(route.params.name) }) },
@@ -26,6 +32,15 @@ const routes: RouteRecordRaw[] = [
   { path: '/blog_submission', name: 'submit', component: () => import('./pages/StaticPage.vue'), props: { source: 'submit' } },
   { path: '/privacy-policy', name: 'privacy', component: () => import('./pages/StaticPage.vue'), props: { source: 'privacy' } },
   { path: '/delete-account', name: 'delete-account', component: () => import('./pages/StaticPage.vue'), props: { source: 'delete-account' } },
+  // Reader accounts are gone — readers browse anonymously now — so the old
+  // account and media-adding pages send people to the staff console instead of
+  // dead-ending on a 404. Bookmarks and search results keep working.
+  { path: '/login', redirect: '/admin' },
+  { path: '/register', redirect: '/admin' },
+  { path: '/profile', redirect: '/admin' },
+  { path: '/my-dashboard', redirect: '/admin' },
+  { path: '/add-music', redirect: '/admin' },
+  { path: '/add-book', redirect: '/admin' },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./pages/NotFoundPage.vue') },
 ];
 
