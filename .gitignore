@@ -4,3 +4,9 @@ dist
 
 # Generated from the installed PDF.js package at build time
 public/pdfjs/
+
+# local secrets
+.env.local
+.env*.local
+.tmp-api
+.vercel

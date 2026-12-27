@@ -2,7 +2,7 @@
   "name": "ningshingche",
   "version": "2.0.0",
   "private": true,
-  "description": "\u09a8\u09bf\u0982\u09b6\u09bf\u0982 \u099a\u09c7 \u2014 \u09ac\u09bf\u09b7\u09cd\u09a3\u09c1\u09aa\u09cd\u09b0\u09bf\u09af\u09bc\u09be \u09ae\u09a3\u09bf\u09aa\u09c1\u09b0\u09bf \u09a4\u09a5\u09cd\u09af\u0995\u09cb\u09b7\u0964 Vanilla TypeScript SPA (History API routing).",
+  "description": "নিংশিং চে — বিষ্ণুপ্রিয়া মণিপুরি তথ্যকোষ। Vanilla TypeScript SPA (History API routing).",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,8 @@
     "predev": "node scripts/copy-pdfjs-assets.mjs",
     "test:metadata": "node scripts/check-social-meta.mjs",
     "test:dashboard": "node --test tests/",
-    "check:schema": "node scripts/check-database-maps.mjs"
+    "check:schema": "node scripts/check-database-maps.mjs",
+    "test:api": "tsc -p tsconfig.server.json && node --test tests/api.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",
@@ -21,11 +22,19 @@
     "chart.js": "^4.6.2",
     "js-md5": "^0.11.0",
     "pdfjs-dist": "^6.5.438",
-    "swiper": "^14.4.0"
+    "swiper": "^14.4.0",
+    "vue": "^3.5.48",
+    "vue-router": "^4.6.5"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@vitejs/plugin-vue": "^6.1.2",
     "he": "^1.2.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vue-tsc": "^3.4.5"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
