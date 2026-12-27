@@ -21,7 +21,7 @@ const categoryName = (id: string) => categories.value.find((category) => categor
       <p class="text-faint">বিষ্ণুপ্রিয়া মণিপুরি ভাষা, সাহিত্য আর সংস্কৃতি নিয়ে আলোচনা</p>
     </header>
 
-    <AsyncState :status="status" :error="error" :rows="3" @retry="reload">
+    <AsyncState :status="status" :error="error" variant="forum" @retry="reload">
       <div v-if="categories.length" class="pill-row">
         <span v-for="category in categories" :key="category.id" class="chip">
           {{ category.title }}

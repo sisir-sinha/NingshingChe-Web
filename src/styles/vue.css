@@ -136,3 +136,80 @@
 .admin-form .field small { font-size: .68rem; }
 .form__note { font-size: .84rem; display: flex; gap: 8px; align-items: center; }
 .form__note--error { color: #b91c1c; }
+
+/* ---------------------------------------------------------------------------
+   Page transitions. The old page leaves upward, the new one rises into place —
+   short enough to feel like one movement, not an animation between clicks.
+   --------------------------------------------------------------------------- */
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 0.22s ease, transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: opacity, transform;
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+}
+.page-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -8px, 0);
+}
+.page-leave-active {
+  transition-duration: 0.14s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-enter-active,
+  .page-leave-active {
+    transition: opacity 0.01ms;
+  }
+  .page-enter-from,
+  .page-leave-to {
+    transform: none;
+  }
+}
+
+/* Skeletons ---------------------------------------------------------------- */
+.sk-page {
+  display: grid;
+  gap: clamp(18px, 3vw, 34px);
+  align-content: start;
+}
+.sk-page--narrow {
+  max-width: 78ch;
+  margin-inline: auto;
+}
+.sk-head {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+}
+.sk-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sk-row--card {
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+.sk-card {
+  display: grid;
+  gap: 0.75rem;
+  padding-bottom: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.sk-card .sk-stack {
+  padding-inline: 0.9rem;
+}
+.sk-center {
+  justify-items: center;
+  text-align: center;
+}

@@ -10,3 +10,4 @@ public/pdfjs/
 .env*.local
 .tmp-api
 .vercel
+ssr-dist

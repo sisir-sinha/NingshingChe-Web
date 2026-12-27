@@ -1,8 +1,28 @@
 # Deploying to Vercel
 
-The site is a Vue 3 + TypeScript SPA built by Vite, with the database behind
-`/api` — serverless functions that hold the Supabase service key. The browser
-never receives a database key.
+The site is a Vue 3 + TypeScript app built by Vite and **rendered on the server**:
+`api/ssr.ts` answers every page, `api/[...path].ts` answers `/api/*`. Both hold
+the Supabase service key; the browser never receives one.
+
+## Server rendering
+
+`npm run build` produces two bundles from one source tree:
+
+| Output | Built by | What it is |
+|---|---|---|
+| `dist/` | `npm run build:client` | the assets, the crawler pages, the sitemap |
+| `ssr-dist/entry-server.mjs` | `npm run build:server` | the render function, Vue included |
+| `ssr-dist/template.mjs` | `scripts/ssr-template.mjs` | the shell the render fills |
+
+`vercel.json` rewrites every non-API, non-static path to `api/ssr?__path=/$1`,
+and the function ships `ssr-dist/**` with itself (`includeFiles`), so it needs no
+filesystem access at runtime.
+
+A rendered page is cached `s-maxage=60, stale-while-revalidate=600`; `/admin` is
+`no-store`, because the console is personal. `api/ssr.ts` sets both.
+
+If a render throws, the function logs it and answers a short Bengali error page
+with a 500 — never a stack trace.
 
 ## 0. What is already done
 

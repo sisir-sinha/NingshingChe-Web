@@ -27,7 +27,8 @@ const books = computed(() => data.value?.books ?? []);
 
 <template>
   <div class="container page--gap">
-    <AsyncState :status="status" :error="error" :rows="1" @retry="reload">
+    <h1 class="sr-only">নিংশিং চে — বিষ্ণুপ্রিয়া মণিপুরি তথ্যকোষ</h1>
+    <AsyncState :status="status" :error="error" variant="home" @retry="reload">
       <HeroSlider v-if="data?.sliders?.length" :slides="data.sliders" />
 
       <section v-if="categories.length" class="section">

@@ -59,7 +59,7 @@ watch(() => props.name, () => { page.value = 1; void reload(); });
       <p v-if="data" class="text-faint">{{ bn(data.total) }} টি লেখা</p>
     </header>
 
-    <AsyncState :status="status" :error="error" :rows="3" @retry="reload">
+    <AsyncState :status="status" :error="error" variant="cards" @retry="reload">
       <div v-if="data?.items?.length" class="grid grid--cards">
         <ArticleCard v-for="article in data.items" :key="article.id" :article="article" />
       </div>

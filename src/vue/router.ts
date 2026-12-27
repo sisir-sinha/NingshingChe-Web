@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import { createRouter, type RouteRecordRaw, type RouterHistory } from 'vue-router';
 
 /**
  * The same URLs the site has always had — articles keep /YYYY/MM/slug.kehem, so
@@ -44,13 +44,15 @@ const routes: RouteRecordRaw[] = [
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./pages/NotFoundPage.vue') },
 ];
 
-export const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
-  routes,
-  scrollBehavior(to, from, saved) {
-    if (saved) return saved;
-    if (to.hash) return { el: to.hash, behavior: 'smooth' };
-    if (to.path === from.path) return false;
-    return { top: 0 };
-  },
-});
+export function createAppRouter(history: RouterHistory) {
+  return createRouter({
+    history,
+    routes,
+    scrollBehavior(to, from, saved) {
+      if (saved) return saved;
+      if (to.hash) return { el: to.hash, behavior: 'smooth' };
+      if (to.path === from.path) return false;
+      return { top: 0 };
+    },
+  });
+}

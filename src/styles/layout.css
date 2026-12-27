@@ -359,10 +359,10 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    width: 100%;
-    max-width: calc(var(--container) + var(--gutter) * 2);
+    width: var(--shell);
+    max-width: var(--shell-max);
     margin-inline: auto;
-    padding: 0 calc(var(--gutter) - 0.85rem);
+    padding: 0 calc(var(--gutter) * 0.25);
   }
   .nav__list > li {
     position: relative;

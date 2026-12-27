@@ -16,7 +16,7 @@ useMeta(() => ({ title: 'লেখক', path: '/lekhok' }));
       <p class="text-faint">যাঁরা নিংশিং চে-র জন্য লিখছেন</p>
     </header>
 
-    <AsyncState :status="status" :error="error" :rows="3" @retry="reload">
+    <AsyncState :status="status" :error="error" variant="authors" @retry="reload">
       <div class="grid grid--authors grid--authors-wide">
         <router-link v-for="author in data ?? []" :key="author.id" class="author-card author-card--wide" :to="`/author/${encodeURIComponent(author.name)}`">
           <span class="author-card__avatar">

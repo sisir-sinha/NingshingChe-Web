@@ -21,7 +21,7 @@ useMeta(() => ({ title: book.value?.title ?? 'বই', path: route.path }));
   <div class="container page--gap">
     <p><router-link class="link-more" to="/pdf"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> সব বই</router-link></p>
 
-    <AsyncState :status="status" :error="error" :rows="1" @retry="reload">
+    <AsyncState :status="status" :error="error" variant="reader" @retry="reload">
       <template v-if="book">
         <header class="list-head">
           <h1 class="section-title">{{ book.title }}</h1>

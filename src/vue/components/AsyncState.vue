@@ -1,18 +1,18 @@
 <script setup lang="ts">
-defineProps<{ status: 'idle' | 'loading' | 'ready' | 'error'; error?: string; rows?: number }>();
+import Skeleton from './Skeleton.vue';
+
+defineProps<{
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  error?: string;
+  /** Which page shape to draw while loading: home, article, cards, books, … */
+  variant?: string;
+}>();
 defineEmits<{ retry: [] }>();
 </script>
 
 <template>
-  <div v-if="status === 'loading' || status === 'idle'" class="sk-stack" aria-live="polite" aria-busy="true">
-    <div v-for="index in rows ?? 3" :key="index" class="sk-card">
-      <div class="sk sk--media"></div>
-      <div class="sk-stack">
-        <div class="sk sk--title"></div>
-        <div class="sk sk--line"></div>
-        <div class="sk sk--line"></div>
-      </div>
-    </div>
+  <div v-if="status === 'loading' || status === 'idle'" aria-live="polite" aria-busy="true">
+    <Skeleton :variant="variant" />
   </div>
 
   <div v-else-if="status === 'error'" class="empty" role="alert">

@@ -8,7 +8,13 @@ const router = useRouter();
 const open = ref(false);
 const term = ref('');
 const theme = ref<'light' | 'dark'>('light');
-onMounted(() => { theme.value = currentTheme(); });
+// Filled on the client: the server's date and the reader's date are not always
+// the same day, and a server-rendered date would flash and then correct itself.
+const today = ref('');
+onMounted(() => {
+  theme.value = currentTheme();
+  today.value = todayBn();
+});
 
 const nav = computed(() => [
   { to: '/', label: 'হোম', icon: 'fa-house' },
@@ -35,7 +41,7 @@ function flip(): void {
 <template>
   <header class="topbar">
     <div class="topbar__inner container">
-      <span class="topbar__date"><i class="fa-regular fa-calendar" aria-hidden="true"></i> {{ todayBn() }}</span>
+      <span class="topbar__date"><i class="fa-regular fa-calendar" aria-hidden="true"></i> {{ today }}</span>
       <nav class="topbar__links" aria-label="সংক্ষিপ্ত লিংক">
         <router-link to="/about-us">আমাদের কথা</router-link>
         <router-link to="/contact">যোগাযোগ</router-link>

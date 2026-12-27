@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { api, staffToken, setStaffToken, ApiError } from '../api';
 import { useMeta } from '../composables/useMeta';
 import { bn } from '../../utils';
@@ -17,6 +17,14 @@ useMeta(() => ({ title: 'কোষাধ্যক্ষ', path: '/admin' }));
 
 interface Column { name: string; type: string; pk?: boolean; nullable?: boolean }
 interface Row { [key: string]: unknown }
+
+/**
+ * The console is a client-only page: it is personal, never cached, and its first
+ * question — is there a token in this browser? — cannot be answered by a server.
+ * Rendering it after mount keeps the served HTML identical for everyone.
+ */
+const ready = ref(false);
+onMounted(() => { ready.value = true; });
 
 const signedIn = ref(Boolean(staffToken()));
 const user = ref<StaffUser | null>(null);
@@ -224,7 +232,15 @@ function cell(value: unknown): string {
 </script>
 
 <template>
-  <div class="container page--gap">
+  <div v-if="!ready" class="container page--gap">
+    <h1 class="sr-only">কোষাধ্যক্ষ</h1>
+    <div class="sk sk--title" style="width: 220px"></div>
+    <div class="sk sk--line" style="width: 60%"></div>
+    <div class="sk sk--input"></div>
+    <div class="sk sk--input"></div>
+  </div>
+
+  <div v-else class="container page--gap">
     <header class="list-head">
       <h1 class="section-title"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> কোষাধ্যক্ষ</h1>
       <p class="text-faint">ডেটাবেসের সম্পূর্ণ নিয়ন্ত্রণ — ব্রাউজারে কোনো ডেটাবেস কী নেই, শুধু একটি স্বল্পস্থায়ী টোকেন।</p>

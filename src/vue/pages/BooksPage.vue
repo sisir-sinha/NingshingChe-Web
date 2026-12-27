@@ -16,7 +16,7 @@ useMeta(() => ({ title: 'বই ও প্রকাশনা', path: '/pdf' }));
       <p class="text-faint">{{ data ? `${bn(data.length)} টি বই` : 'বিষ্ণুপ্রিয়া মণিপুরি বইপত্র' }}</p>
     </header>
 
-    <AsyncState :status="status" :error="error" :rows="3" @retry="reload">
+    <AsyncState :status="status" :error="error" variant="books" @retry="reload">
       <div class="grid grid--books">
         <article v-for="book in data ?? []" :key="book.id" class="book">
           <router-link class="book__cover" :to="`/read_pdf/${book.id}`" tabindex="-1" aria-hidden="true">

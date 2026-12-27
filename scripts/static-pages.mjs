@@ -41,7 +41,7 @@ for (const page of pages) {
     .replace(/<meta property="og:title" content="[^"]*"\s*\/>/, `<meta property="og:title" content="${escape(page.title)} | Ningshing Che" />`)
     .replace(/<meta property="og:description" content="[^"]*"\s*\/>/, `<meta property="og:description" content="${escape(page.description)}" />`)
     .replace(/<meta property="og:url" content="[^"]*"\s*\/>/, `<meta property="og:url" content="https://ningshingche.com/${page.path}/" />`)
-    .replace(/<main id="main" tabindex="-1">[\s\S]*?<\/main>/, `<main id="main" tabindex="-1"><article class="container container--narrow section prose"><h1>${escape(page.title)}</h1>\n${content}</article></main>`)
+    .replace('<!--app-html-->', () => `<main id="main" class="page"><article class="container container--narrow section prose"><h1>${escape(page.title)}</h1>\n${content}</article></main>`)
     .replace(/<noscript>[\s\S]*?<\/noscript>/, '');
   mkdirSync(`dist/${page.path}`, { recursive: true });
   writeFileSync(`dist/${page.path}/index.html`, html);

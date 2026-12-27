@@ -31,12 +31,18 @@ useMeta(() => ({
   publishedTime: data.value?.iso,
 }));
 
-watch(data, async (article) => {
-  if (!article) return;
-  comments.value = await api.comments(article.id).catch(() => []);
-  const list = await api.articles({ category: article.category, limit: 4 }).catch(() => null);
-  related.value = (list?.items ?? []).filter((item) => item.id !== article.id).slice(0, 3);
-});
+watch(
+  data,
+  async (article) => {
+    if (!article) return;
+    comments.value = await api.comments(article.id).catch(() => []);
+    const list = await api.articles({ category: article.category, limit: 4 }).catch(() => null);
+    related.value = (list?.items ?? []).filter((item) => item.id !== article.id).slice(0, 3);
+  },
+  // A hydrating article already has its body: the comments and related links
+  // are the one part that still arrives after paint.
+  { immediate: true }
+);
 
 async function copyLink(): Promise<void> {
   try {
@@ -54,7 +60,7 @@ function printPage(): void {
 
 <template>
   <div class="container page--gap">
-    <AsyncState :status="status" :error="error" :rows="2" @retry="reload">
+    <AsyncState :status="status" :error="error" variant="article" @retry="reload">
       <article v-if="loaded && data" class="article">
         <header class="article__head">
           <router-link v-if="data.category" class="chip" :to="`/category/${encodeURIComponent(data.category)}`">{{ data.category }}</router-link>

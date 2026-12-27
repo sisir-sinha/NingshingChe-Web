@@ -20,7 +20,7 @@ const body = computed(() => sanitizeHtml(data.value?.body ?? ''));
   <div class="container page--gap">
     <p><router-link class="link-more" to="/forum"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> ফোরামে ফিরুন</router-link></p>
 
-    <AsyncState :status="status" :error="error" :rows="2" @retry="reload">
+    <AsyncState :status="status" :error="error" variant="topic" @retry="reload">
       <article v-if="data" class="article">
         <header class="article__head">
           <h1 class="article__title">{{ data.title }}</h1>

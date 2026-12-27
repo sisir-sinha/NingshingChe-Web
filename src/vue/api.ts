@@ -1,3 +1,4 @@
+import { recordResponse } from './ssr-state';
 import type {
   ArticleDetail, ArticleList, AuthorProfile, Book, Comment, ForumPayload, HomePayload,
   LoginResponse, StaffUser, Topic, Track,
@@ -9,6 +10,31 @@ import type {
  * on the server and checks the bearer token before it touches a row.
  */
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
+
+/**
+ * Server-side rendering asks the API router directly — same handler the Vercel
+ * function uses, no loop back over HTTP to ourselves. `api.ts` never imports the
+ * server: the transport is injected by src/entry-server.ts, so the browser
+ * bundle cannot accidentally grow a copy of the service-key code.
+ */
+export type ServerTransport = (request: { method: string; path: string }) => Promise<{ status: number; body: unknown }>;
+
+let transport: ServerTransport | null = null;
+
+export function setServerTransport(next: ServerTransport | null): void {
+  transport = next;
+}
+
+/**
+ * Everything the server already fetched, keyed by request path. The client
+ * replays it once during hydration and then forgets it, so the first paint in
+ * the browser is the markup the server sent — no skeleton flash, no double read.
+ */
+const hydration = new Map<string, unknown>();
+
+export function hydrate(entries: Record<string, unknown>): void {
+  for (const [key, value] of Object.entries(entries ?? {})) hydration.set(key, value);
+}
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly code = 'error') {
@@ -42,29 +68,53 @@ export function setStaffToken(value: string | null): void {
 type Query = Record<string, string | number | undefined | null>;
 
 function url(path: string, params?: Query): string {
-  const target = new URL(`${BASE}${path}`, location.origin);
+  const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params ?? {})) {
     if (value === undefined || value === null || value === '') continue;
-    target.searchParams.set(key, String(value));
+    search.set(key, String(value));
   }
-  return target.pathname + target.search;
+  const query = search.toString();
+  return query ? `${path}?${query}` : path;
 }
 
 async function request<T>(method: 'GET' | 'POST', path: string, options: { params?: Query; body?: unknown; auth?: boolean } = {}): Promise<T> {
   const headers: Record<string, string> = { accept: 'application/json' };
   if (options.body !== undefined) headers['content-type'] = 'application/json';
-  if (options.auth || path.startsWith('/api/admin')) {
+  const privileged = Boolean(options.auth) || path.startsWith('/api/admin') || path.startsWith('/api/auth');
+  if (privileged) {
     if (!token) throw new ApiError(401, 'Sign in to the dashboard to use this.', 'unauthorized');
     headers.authorization = `Bearer ${token}`;
   }
 
+  const target = url(path, options.params);
+
+  if (method === 'GET') {
+    const replayed = hydration.get(target);
+    if (replayed !== undefined) {
+      hydration.delete(target);
+      return replayed as T;
+    }
+  }
+
+  // Rendering on the server: the router answers in-process, and the response is
+  // recorded so the browser can hydrate from it instead of refetching.
+  if (transport && method === 'GET' && !privileged) {
+    const result = await transport({ method, path: target });
+    if (result.status >= 400) {
+      const payload = result.body as { error?: { message?: string; code?: string } } | null;
+      throw new ApiError(result.status, payload?.error?.message || `Request failed (${result.status}).`, payload?.error?.code || 'error');
+    }
+    recordResponse(target, result.body);
+    return result.body as T;
+  }
+
   let response: Response;
   try {
-    response = await fetch(url(path, options.params), {
+    response = await fetch(BASE ? `${BASE}${target}` : target, {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
       credentials: 'same-origin',
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
   } catch {
     throw new ApiError(0, 'The server could not be reached. Check your connection.', 'network');
@@ -83,7 +133,24 @@ async function request<T>(method: 'GET' | 'POST', path: string, options: { param
   return payload as T;
 }
 
-export const get = <T>(path: string, params?: Query) => request<T>('GET', path, { params });
+/**
+ * A promise that already knows its answer. When the server rendered this page it
+ * left the response behind; handing it back synchronously is what makes the
+ * first client render identical to the markup that is already on screen.
+ */
+export type Loaded<T> = Promise<T> & { immediate?: { value: T } };
+
+export const get = <T>(path: string, params?: Query): Loaded<T> => {
+  const target = url(path, params);
+  const cached = hydration.get(target);
+  if (cached !== undefined) {
+    hydration.delete(target);
+    const ready = Promise.resolve(cached as T) as Loaded<T>;
+    ready.immediate = { value: cached as T };
+    return ready;
+  }
+  return request<T>('GET', path, { params }) as Loaded<T>;
+};
 export const post = <T>(path: string, body?: unknown, options: { auth?: boolean } = {}) =>
   request<T>('POST', path, { body, ...options });
 

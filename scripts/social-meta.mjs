@@ -141,7 +141,9 @@ try {
     // Preserve the existing full legal pages and the root SPA shell.
     if (item.path && !existsSync(dest)) {
       const safeBody = `<main id="main" tabindex="-1"><section class="container section"><h1>${encode(item.title)}</h1><p>${encode(short(item.description) || siteDescription)}</p><p><a href="${encode(canonical(''))}">${site}</a></p></section></main>`;
-      html = html.replace(/<main id="main" tabindex="-1">[\s\S]*?<\/main>/, () => safeBody);
+      html = html.includes('<!--app-html-->')
+        ? html.replace('<!--app-html-->', () => safeBody)
+        : html.replace(/<main id="main" tabindex="-1">[\s\S]*?<\/main>/, () => safeBody);
     }
     mkdirSync(directory, { recursive: true }); writeFileSync(dest, html);
   }

@@ -7,7 +7,7 @@ import { useMeta } from '../composables/useMeta';
 import { bn, img } from '../../utils';
 import type { Track } from '../types';
 
-const { data, status, error, reload } = useAsync(() => api.music(150));
+const { data, status, error, reload } = useAsync(() => api.music(80));
 useMeta(() => ({ title: 'সঙ্গীত', path: '/music' }));
 
 const audio = ref<HTMLAudioElement | null>(null);
@@ -79,7 +79,7 @@ onBeforeUnmount(() => { audio.value?.pause(); });
       <p class="text-faint">বিষ্ণুপ্রিয়া মণিপুরি গান — শুনুন, খুঁজুন, সংগ্রহ করুন</p>
     </header>
 
-    <AsyncState :status="status" :error="error" :rows="3" @retry="reload">
+    <AsyncState :status="status" :error="error" variant="player" @retry="reload">
       <div class="player card">
         <div class="player__now">
           <img v-if="current?.image" :src="img(current.image, 200)" :alt="current.title" width="72" height="72" />
