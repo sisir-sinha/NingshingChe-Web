@@ -1960,3 +1960,45 @@ html[data-density="compact"] .article-cell > img, html[data-density="compact"] .
 .dba-draft { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--border); font-size: .8rem; }
 .dba-draft span { color: var(--faint); font-size: .72rem; }
 .dba-draft button { margin-left: auto; }
+
+/* ---------------------------------------------------------------------------
+   Database → Architecture and Activity (database-console.js).
+   Prefixed `dbc-` so it cannot collide with the Database page's own `db-*`
+   components; the page already owns `.db-tabs`, `.db-cell`, `.db-panel`.
+   --------------------------------------------------------------------------- */
+
+.dbc-panel { padding: 4px 0 8px; }
+.dbc-loading { display: flex; align-items: center; gap: 8px; padding: 28px 4px; color: var(--muted-foreground); font-size: .82rem; }
+.dbc-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.dbc-toolbar-note { flex: 1 1 320px; margin: 0; font-size: .78rem; line-height: 1.55; color: var(--muted-foreground); }
+.dbc-toolbar-right { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.dbc-filter { display: flex; gap: 6px; flex-wrap: wrap; }
+.dbc-features { display: grid; gap: 16px; margin-top: 14px; }
+.dbc-feature { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; box-shadow: var(--shadow-sm); }
+.dbc-feature-danger { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+.dbc-feature-warning { border-color: color-mix(in srgb, var(--warning) 40%, var(--border)); }
+.dbc-feature-head { display: flex; align-items: flex-start; gap: 12px; padding: 15px 17px; border-bottom: 1px solid var(--border); }
+.dbc-feature-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 10px; background: var(--brand-soft); color: var(--brand-strong); }
+.dbc-feature-title { margin: 0; font-size: .95rem; font-weight: 700; color: var(--foreground); }
+.dbc-feature-blurb { margin: 3px 0 0; font-size: .78rem; line-height: 1.5; color: var(--muted-foreground); }
+.dbc-feature-head > .dbc-chip { margin-left: auto; flex: 0 0 auto; }
+.dbc-feature .table-shell { margin: 0; border: 0; border-top: 0; }
+.dbc-cell-table { min-width: 260px; }
+.dbc-cell-table small { display: block; margin-top: 2px; font-size: .72rem; line-height: 1.45; color: var(--muted-foreground); }
+.dbc-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dbc-notes { font-size: .74rem; line-height: 1.5; }
+.dbc-section { margin-top: 22px; }
+.dbc-section-title { margin: 0 0 10px; font-size: .74rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.dbc-chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 9px; font-size: .68rem; font-weight: 700; white-space: nowrap; }
+.dbc-chip-success { background: var(--success-soft); color: var(--success); }
+.dbc-chip-warning { background: var(--warning-soft); color: var(--warning); }
+.dbc-chip-danger { background: var(--danger-soft); color: var(--danger); }
+.dbc-chip-info { background: var(--info-soft); color: var(--info); }
+.dbc-chip-neutral { background: var(--surface-subtle); color: var(--muted-foreground); border: 1px solid var(--border); }
+.dbc-link { border: 0; padding: 0; background: transparent; color: var(--brand-strong); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.dbc-link:hover { color: var(--brand); }
+.dbc-muted { color: var(--faint); }
+.dbc-code { font-size: .72rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.dbc-diff { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.dbc-diff h4 { margin: 0 0 6px; font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.dbc-pre { margin: 0; max-height: 46vh; overflow: auto; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-subtle); font-size: .72rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }

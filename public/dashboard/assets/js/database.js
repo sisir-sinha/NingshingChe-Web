@@ -159,7 +159,43 @@
     return params;
   }
 
+  /**
+   * Every write on this page goes through `dashboard_row_write`
+   * (supabase/2026-12-16_dashboard_database_console.sql):
+   *
+   *   - it validates the table, the columns, the key and the generated columns
+   *     server-side, so a typo comes back as a sentence instead of a silent
+   *     no-op or a half-written row;
+   *   - it copies the values before and after into public.dashboard_data_audit,
+   *     which is what the Activity tab reads — a raw PATCH leaves no trace of
+   *     what the field used to say;
+   *   - it refuses the auth tables outright, because a grid is not the place to
+   *     delete the role you are signed in with (Users & Roles is).
+   *
+   * On a database that has not run the migration yet the function is missing;
+   * the write then falls back to the plain REST call and says so, rather than
+   * failing a repair on a page that used to work.
+   */
+  async function writeThroughConsole(action, table, key, values) {
+    try {
+      const result = await NC.api.rpc('dashboard_row_write', {
+        p_table: table.name,
+        p_action: action,
+        p_key: key || {},
+        p_values: values || {}
+      });
+      return { data: result, audited: true };
+    } catch (error) {
+      if (!error || (!error.isRpcMissing && error.code !== 'PGRST202')) throw error;
+      NC.components.toast('Saved without an audit record: the database console functions are not installed yet. Run supabase/2026-12-16_dashboard_database_console.sql.', 'warning', { duration: 10000 });
+      return { data: null, audited: false, fallback: true, error };
+    }
+  }
+
   async function patchRow(table, row, payload) {
+    const key = pkValues(table, row);
+    const console_ = await writeThroughConsole('update', table, key, payload);
+    if (!console_.fallback) return console_.data && console_.data.after ? console_.data.after : console_.data;
     const { data } = await NC.api.request(`${restBase}/${table.name}?${pkParams(table, row)}`, {
       method: 'PATCH',
       headers: { Prefer: 'return=representation' },
@@ -169,6 +205,8 @@
   }
 
   async function deleteRowByPk(table, row) {
+    const console_ = await writeThroughConsole('delete', table, pkValues(table, row), {});
+    if (!console_.fallback) return;
     await NC.api.request(`${restBase}/${table.name}?${pkParams(table, row)}`, {
       method: 'DELETE',
       headers: { Prefer: 'return=minimal' }
@@ -177,6 +215,8 @@
 
   async function saveRow(table, existing, payload) {
     if (existing) return patchRow(table, existing, payload);
+    const console_ = await writeThroughConsole('insert', table, {}, payload);
+    if (!console_.fallback) return console_.data && console_.data.after ? console_.data.after : console_.data;
     return NC.api.insert(table.name, payload);
   }
 
@@ -343,6 +383,7 @@
         <div class="db-tabs" role="tablist" aria-label="Database views">
           ${[['data', 'fa-table', 'Data'], ['schema', 'fa-columns-3', 'Schema'], ['diagram', 'fa-diagram-project', 'Diagram']]
             .concat((NC.dbAccess?.tabs || []).map((tab) => [tab.id, tab.icon, tab.label]))
+            .concat((NC.dbConsole?.tabs || []).map((tab) => [tab.id, tab.icon, tab.label]))
             .map(([id, icon, label]) => `
               <button type="button" role="tab" aria-selected="${activeTab === id}" class="db-tab ${activeTab === id ? 'is-active' : ''}" data-db-tab="${id}">
                 <i class="fa-regular ${icon}" aria-hidden="true"></i>${label}
@@ -366,7 +407,9 @@
       activeTab === 'data' ? dataTabHtml()
       : activeTab === 'schema' ? schemaTabHtml()
       : activeTab === 'diagram' ? diagramTabHtml()
-        : (NC.dbAccess?.render(activeTab, activeTable) || '')
+        : (NC.dbAccess?.render(activeTab, activeTable)
+          || NC.dbConsole?.render(activeTab, activeTable)
+          || '')
     );
     bindContent(content);
   }
@@ -1057,7 +1100,9 @@
     root = container;
     const params = context.params || new URLSearchParams();
     activeTable = schema.byName[params.get('table')] || schema.byName.blogs;
-    const known = ['data', 'schema', 'diagram'].concat((NC.dbAccess?.tabs || []).map((tab) => tab.id));
+    const known = ['data', 'schema', 'diagram']
+      .concat((NC.dbAccess?.tabs || []).map((tab) => tab.id))
+      .concat((NC.dbConsole?.tabs || []).map((tab) => tab.id));
     activeTab = known.includes(params.get('tab')) ? params.get('tab') : 'data';
     query = '';
     page = 1;
@@ -1072,7 +1117,7 @@
         breadcrumb: [{ label: 'Database' }]
       })}
       <div class="db-stats" data-db-stats></div>
-      ${NC.components.notice('This page writes straight to the database, without the checks the Blogs, Forum and Reports pages apply. Use those for day-to-day work; use this one for architecture, repairs and one-off fixes. Views are read-only, audit tables are flagged, and credential columns are locked.', 'warning', 'fa-triangle-exclamation')}
+      ${NC.components.notice('This page skips the forms the Blogs, Forum and Reports pages provide, so use those for day-to-day work and this one for architecture, repairs and one-off fixes. Every write here is validated by the database and copied to Activity with its values before and after; views are read-only, the auth tables are locked, and credential columns are masked.', 'warning', 'fa-triangle-exclamation')}
       <div class="db-layout">
         ${sidebarHtml()}
         <div class="db-content" data-db-content>${NC.components.skeleton(6, 5)}</div>
@@ -1089,6 +1134,8 @@
   NC.views.database = {
     render,
     /** Used by NC.dbAccess after a draft is kept or removed. */
-    refreshTab() { renderContent(); }
+    refreshTab() { renderContent(); },
+    /** Used by NC.dbConsole to jump from a feature's table to its Schema tab. */
+    selectTable(name, tab) { selectTable(name, tab); }
   };
 })(window.NC);
