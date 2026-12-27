@@ -28,8 +28,8 @@
     'previous_value', 'new_value'
   ]);
   const LABEL_COLUMNS = ['title', 'name', 'label', 'slug', 'code', 'email', 'username', 'display_name'];
-  const ROW_CAP = 1000;
-  const PAGE_SIZE = 25;
+  const ROW_CAP = 1000;   // rows the fallback path loads in one go
+  const PAGE_SIZE = 50;   // rows per page; the console RPC caps a page at 200
 
   let root = null;
   let activeTable = null;
@@ -45,6 +45,11 @@
   let loadError = null;
   let navigationId = 0;
   let searchTimer = null;
+  let selected = new Set();   // NC.dbData.selectionKey() of every ticked row
+  let filters = {};           // exact matches, e.g. { author_id: '6f2c…' }
+  let filterLabel = '';       // "author_id = 6f2c…", for the chip that clears it
+  let readOnlyTable = false;  // the auth/audit tables; readable, never writable
+  let serverPaging = true;    // false once the console RPC is known to be absent
 
   // ---------------------------------------------------------------- helpers
 
@@ -129,6 +134,36 @@
     }
     if (Array.isArray(value)) return value.join(', ');
     return String(value);
+  }
+
+  /** Rows on screen: the server's page, or a slice of the fallback load. */
+  function pageRows() {
+    if (serverPaging) return rows;
+    const visible = filteredRows();
+    const start = (page - 1) * PAGE_SIZE;
+    return visible.slice(start, start + PAGE_SIZE);
+  }
+
+  function pageTotal() {
+    return serverPaging ? totalRows : filteredRows().length;
+  }
+
+  /** The ticked rows, in the order they appear on the page. */
+  function selectedRows() {
+    if (!NC.dbData) return [];
+    return rows.filter((row) => selected.has(NC.dbData.selectionKey(activeTable, row)));
+  }
+
+  /** What the bulk dialogs and the importer need from this page. */
+  function dataContext() {
+    return {
+      table: activeTable,
+      selectedRows: selectedRows(),
+      clearSelection: () => selected.clear(),
+      rerender: renderContent,
+      reload: loadRows,
+      exportRows: exportCsv
+    };
   }
 
   function filteredRows() {
@@ -262,13 +297,75 @@
 
   // ------------------------------------------------------------------- data
 
+  function isMissingConsole(error) {
+    return Boolean(error) && (error.code === 'PGRST202' || error.status === 404);
+  }
+
+  /**
+   * Rows come from `dashboard_table_rows`, not from a direct REST select.
+   *
+   * That one change is what makes the page complete: fourteen of the
+   * forty-one tables have RLS switched on and no policy at all — the
+   * moderation trail, the reader activity log, the dashboard's own auth tables —
+   * so a direct select returns either nothing or a permission error, and the
+   * page showed an empty grid for a table that holds the evidence. The RPC is
+   * the same data reached through the permission gate that already guards this
+   * page, and it pages, searches and filters on the server, so the grid is no
+   * longer capped at the first thousand rows of a table.
+   *
+   * A database that has not run the console migrations gets the old behaviour:
+   * a direct select of the first ROW_CAP rows, filtered in the browser.
+   */
   async function loadRows() {
     if (!activeTable) return;
     loadError = null;
+    selected.clear();
+
+    const orderName = activeTable.columns.some((column) => column.name === 'created_at')
+      ? 'created_at'
+      : (pkColumns(activeTable)[0] || '');
+    const direction = orderName === 'created_at' ? 'desc' : 'asc';
+
     try {
-      const orderColumn = activeTable.columns.some((column) => column.name === 'created_at')
-        ? 'created_at.desc'
-        : (pkColumns(activeTable)[0] ? `${pkColumns(activeTable)[0]}.asc` : undefined);
+      const payload = await NC.api.rpc('dashboard_table_rows', {
+        p_table: activeTable.name,
+        p_limit: PAGE_SIZE,
+        p_offset: (page - 1) * PAGE_SIZE,
+        p_search: query,
+        p_order: orderName,
+        p_dir: direction,
+        p_filters: filters
+      });
+      rows = payload && Array.isArray(payload.rows) ? payload.rows : [];
+      totalRows = Number(payload && payload.total) || 0;
+      readOnlyTable = Boolean(payload && payload.read_only);
+      truncated = false;
+      serverPaging = true;
+      counts[activeTable.name] = totalRows;
+    } catch (error) {
+      if (!isMissingConsole(error)) {
+        rows = [];
+        totalRows = 0;
+        truncated = false;
+        readOnlyTable = false;
+        loadError = error;
+        counts[activeTable.name] = null;
+      } else {
+        await loadRowsThroughRest();
+      }
+    }
+    renderContent();
+    renderSidebarCounts();
+  }
+
+  /** The pre-console path: one REST select, filtered in the browser. */
+  async function loadRowsThroughRest() {
+    serverPaging = false;
+    readOnlyTable = false;
+    const orderColumn = activeTable.columns.some((column) => column.name === 'created_at')
+      ? 'created_at.desc'
+      : (pkColumns(activeTable)[0] ? `${pkColumns(activeTable)[0]}.asc` : undefined);
+    try {
       const { data, count } = await NC.api.list(activeTable.name, {
         select: '*',
         order: orderColumn,
@@ -286,24 +383,31 @@
       loadError = error;
       counts[activeTable.name] = null;
     }
-    page = 1;
-    renderContent();
-    renderSidebarCounts();
   }
 
+  /**
+   * The count beside each table in the sidebar, through the same door the grid
+   * uses — `NC.api.count()` is a REST HEAD, which answers 0 or an error for the
+   * fourteen tables whose RLS has no policy. Four at a time: forty-one round
+   * trips in parallel is how a page feels broken on a phone.
+   */
   async function loadCounts() {
-    const results = await Promise.allSettled(schema.tables.map(async (table) => {
-      const count = await NC.api.count(table.name);
-      return { name: table.name, count };
-    }));
-    for (const result of results) {
-      if (result.status === 'fulfilled') counts[result.value.name] = result.value.count;
-      else counts[result.reason?.tableName || ''] = null;
-    }
-    // count() does not carry the table name on failure; re-derive the misses.
-    for (const table of schema.tables) {
-      if (counts[table.name] === undefined) counts[table.name] = null;
-    }
+    const queue = schema.tables.slice();
+    const worker = async () => {
+      while (queue.length) {
+        const table = queue.shift();
+        try {
+          const payload = await NC.api.rpc('dashboard_table_rows', {
+            p_table: table.name, p_limit: 1, p_offset: 0
+          });
+          counts[table.name] = Number(payload && payload.total) || 0;
+        } catch (error) {
+          if (!isMissingConsole(error)) { counts[table.name] = null; continue; }
+          try { counts[table.name] = await NC.api.count(table.name); } catch (_) { counts[table.name] = null; }
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
     countsLoaded = true;
     renderSidebarCounts();
     renderStats();
@@ -431,12 +535,15 @@
           })}
         </section>`;
     }
-    const editable = isEditable(activeTable);
-    const visible = filteredRows();
-    const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-    if (page > pages) page = pages;
-    const start = (page - 1) * PAGE_SIZE;
-    const pageRows = visible.slice(start, start + PAGE_SIZE);
+
+    const keyed = pkColumns(activeTable).length > 0;
+    const writable = isEditable(activeTable) && !readOnlyTable && keyed;
+    const visible = pageRows();
+    const total = pageTotal();
+    const selection = selectedRows();
+    const allSelected = visible.length > 0 && selection.length === visible.length;
+    const selectedKeys = new Set(selection.map((row) => NC.dbData.selectionKey(activeTable, row)));
+    const hasFilter = Object.keys(filters).length > 0;
 
     const head = activeTable.columns.map((column) => `
       <th>
@@ -449,14 +556,20 @@
         </span>
       </th>`).join('');
 
-    const body = pageRows.map((row, index) => {
-      const rowIndex = start + index;
+    const body = visible.map((row, index) => {
+      // `rows.indexOf` rather than `index`: the fallback path keeps every loaded
+      // row in `rows` and shows a slice of it, and the row buttons index into
+      // `rows`.
+      const rowIndex = rows.indexOf(row);
+      const checked = selectedKeys.has(NC.dbData.selectionKey(activeTable, row));
       const cells = activeTable.columns.map((column) => {
         const value = row[column.name];
-        const canEdit = columnEditable(activeTable, column);
+        const canEdit = writable && columnEditable(activeTable, column);
         const family = typeFamily(column);
         const isBool = family === 'boolean';
         const isComplex = family === 'json' || family === 'array' || isLongText(column);
+        const related = column.fk && schema.byName[column.fk.table]
+          && value !== null && value !== undefined && String(value) !== '';
         return `
           <td data-label="${escapeHTML(column.name)}"
               class="db-cell ${canEdit ? 'is-editable' : ''} ${isBool ? 'is-bool' : ''}"
@@ -464,18 +577,34 @@
             ${isBool
               ? `<span class="db-bool ${value ? 'is-on' : 'is-off'}"><i class="fa-regular ${value ? 'fa-circle-check' : 'fa-circle'}"></i>${value ? 'Yes' : 'No'}</span>`
               : `<span class="db-cell-value" title="${escapeHTML(fullValue(column, value))}">${escapeHTML(shortValue(column, value))}</span>`}
+            ${related ? `<button type="button" class="dbd-fk" data-db-fk-table="${escapeHTML(column.fk.table)}" data-db-fk-column="${escapeHTML(column.fk.column)}" data-db-fk-value="${escapeHTML(String(value))}" title="Show the ${escapeHTML(column.fk.table)} row this points at" aria-label="Show the related ${escapeHTML(column.fk.table)} row"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></button>` : ''}
             ${canEdit && isComplex ? '<i class="fa-regular fa-pen db-cell-pen" aria-hidden="true"></i>' : ''}
           </td>`;
       }).join('');
       return `
-        <tr>
+        <tr class="${checked ? 'is-selected' : ''}">
+          <td class="db-select-cell">
+            <input type="checkbox" data-db-select="${index}" ${checked ? 'checked' : ''} ${keyed ? '' : 'disabled'} aria-label="Select this row">
+          </td>
           <td class="db-row-actions">
             <button type="button" class="btn btn-ghost btn-sm" data-db-edit-row="${rowIndex}" aria-label="Edit this row"><i class="fa-regular fa-pen" aria-hidden="true"></i></button>
-            ${editable ? `<button type="button" class="btn btn-ghost btn-ghost-danger btn-sm" data-db-delete-row="${rowIndex}" aria-label="Delete this row"><i class="fa-regular fa-trash" aria-hidden="true"></i></button>` : ''}
+            ${writable ? `<button type="button" class="btn btn-ghost btn-ghost-danger btn-sm" data-db-delete-row="${rowIndex}" aria-label="Delete this row"><i class="fa-regular fa-trash" aria-hidden="true"></i></button>` : ''}
           </td>
           ${cells}
         </tr>`;
     }).join('');
+
+    const lockNotice = readOnlyTable
+      ? NC.components.notice(`${activeTable.name} is one of the dashboard's own auth or audit tables. Its rows are readable here so you can see what the dashboard is doing; they are changed in Users & Roles, and this page refuses to write to it.`, 'muted', 'fa-lock')
+      : '';
+    const filterChip = hasFilter
+      ? `<div class="dbd-filters">
+          <button type="button" class="dbd-filter-chip" data-dbd-clear-filter>
+            <i class="fa-solid fa-filter" aria-hidden="true"></i>${escapeHTML(filterLabel || 'filtered')}<i class="fa-regular fa-xmark" aria-hidden="true"></i>
+          </button>
+          <span class="text-faint">Showing the rows that match. Clear the filter to see everything again.</span>
+        </div>`
+      : '';
 
     return `
       <section class="surface db-panel">
@@ -483,32 +612,42 @@
           <label class="search-field">
             <i class="fa-regular fa-magnifying-glass" aria-hidden="true"></i>
             <span class="sr-only">Search rows</span>
-            <input type="search" placeholder="Search every field…" value="${escapeHTML(query)}" data-db-search>
+            <input type="search" placeholder="Search every text field…" value="${escapeHTML(query)}" data-db-search>
           </label>
           <span class="text-muted-foreground toolbar-note">
-            ${visible.length.toLocaleString()} of ${totalRows.toLocaleString()} rows
-            ${truncated ? `· first ${ROW_CAP.toLocaleString()} loaded` : ''}
-            ${editable ? '· click a cell to edit it' : '· read only'}
+            ${total.toLocaleString()} row${total === 1 ? '' : 's'}${query ? ` matching “${escapeHTML(query)}”` : ''}
+            ${serverPaging ? '' : `· first ${ROW_CAP.toLocaleString()} loaded`}
+            ${writable ? '· click a cell to edit it' : '· read only'}
           </span>
           <span class="db-toolbar-actions">
+            ${writable ? '<button type="button" class="btn btn-secondary btn-sm" data-db-import><i class="fa-regular fa-file-import" aria-hidden="true"></i>Import</button>' : ''}
             <button type="button" class="btn btn-secondary btn-sm" data-db-export><i class="fa-regular fa-download" aria-hidden="true"></i>CSV</button>
             <button type="button" class="btn btn-secondary btn-sm" data-db-refresh><i class="fa-regular fa-rotate" aria-hidden="true"></i>Refresh</button>
-            ${editable ? '<button type="button" class="btn btn-primary btn-sm" data-db-add><i class="fa-regular fa-plus" aria-hidden="true"></i>Add row</button>' : ''}
+            ${writable ? '<button type="button" class="btn btn-primary btn-sm" data-db-add><i class="fa-regular fa-plus" aria-hidden="true"></i>Add row</button>' : ''}
           </span>
         </div>
+        ${lockNotice}
+        ${filterChip}
+        ${NC.dbData ? NC.dbData.bulkBarHtml({ count: selection.length, editable: writable }) : ''}
         ${visible.length ? `
           <div class="db-grid-wrap">
             <table class="db-grid">
-              <thead><tr><th class="db-row-actions-head"><span class="sr-only">Row</span></th>${head}</tr></thead>
+              <thead><tr>
+                <th class="db-select-head"><input type="checkbox" data-db-select-all ${allSelected ? 'checked' : ''} ${keyed ? '' : 'disabled'} aria-label="Select every row on this page"></th>
+                <th class="db-row-actions-head"><span class="sr-only">Row</span></th>
+                ${head}
+              </tr></thead>
               <tbody>${body}</tbody>
             </table>
           </div>
-          ${NC.components.pagination({ page, pageSize: PAGE_SIZE, total: visible.length })}`
+          ${total > PAGE_SIZE ? NC.components.pagination({ page, pageSize: PAGE_SIZE, total }) : ''}`
         : NC.components.emptyState({
-            icon: query ? 'fa-magnifying-glass' : 'fa-inbox',
-            title: query ? 'No rows match' : 'No rows yet',
-            description: query ? 'Try a different search.' : 'This table is empty. Add the first row, or check whether the app writes here.',
-            action: editable && !query ? '<button type="button" class="btn btn-primary" data-db-add><i class="fa-regular fa-plus" aria-hidden="true"></i>Add row</button>' : ''
+            icon: query || hasFilter ? 'fa-magnifying-glass' : 'fa-inbox',
+            title: query || hasFilter ? 'No rows match' : 'No rows yet',
+            description: query || hasFilter
+              ? 'Nothing matched. Clear the search or the filter and try again.'
+              : 'This table is empty. Add the first row, import a CSV, or check whether the app writes here.',
+            action: writable && !query && !hasFilter ? '<button type="button" class="btn btn-primary" data-db-add><i class="fa-regular fa-plus" aria-hidden="true"></i>Add row</button>' : ''
           })}
       </section>`;
   }
@@ -1006,18 +1145,59 @@
       searchInput.addEventListener('input', () => {
         window.clearTimeout(searchTimer);
         searchTimer = window.setTimeout(() => {
-          query = searchInput.value;
+          const term = searchInput.value;
+          query = term;
           page = 1;
-          renderContent();
-          const next = qs('[data-db-search]', root);
-          if (next) {
-            next.focus();
-            next.setSelectionRange(next.value.length, next.value.length);
-          }
-        }, 180);
+          // The server searches every text column across the whole table, not
+          // the fifty rows that happen to be loaded.
+          loadRows().then(() => {
+            const next = qs('[data-db-search]', root);
+            if (next) {
+              next.focus();
+              next.setSelectionRange(next.value.length, next.value.length);
+            }
+          });
+        }, 220);
       });
     }
     content.querySelector('[data-db-add]')?.addEventListener('click', () => openRowForm(null));
+    content.querySelector('[data-db-import]')?.addEventListener('click', () => NC.dbData?.openImport(dataContext()));
+    content.querySelector('[data-dbd-clear-filter]')?.addEventListener('click', () => {
+      filters = {};
+      filterLabel = '';
+      page = 1;
+      loadRows();
+    });
+    content.querySelectorAll('[data-db-fk]').forEach((button) => {
+      button.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        jumpToForeignKey(button);
+      });
+    });
+
+    if (NC.dbData && activeTab === 'data') {
+      // Selection is per page on purpose: a tick means "this row, here", and a
+      // delete that silently reached rows the operator cannot see would be a
+      // worse affordance than a smaller one.
+      content.querySelectorAll('[data-db-select]').forEach((box) => {
+        box.addEventListener('change', () => {
+          const row = pageRows()[Number(box.dataset.dbSelect)];
+          if (!row) return;
+          const key = NC.dbData.selectionKey(activeTable, row);
+          if (box.checked) selected.add(key);
+          else selected.delete(key);
+          renderContent();
+        });
+      });
+      const selectAll = content.querySelector('[data-db-select-all]');
+      selectAll?.addEventListener('change', () => {
+        if (selectAll.checked) pageRows().forEach((row) => selected.add(NC.dbData.selectionKey(activeTable, row)));
+        else selected.clear();
+        renderContent();
+      });
+      NC.dbData.bindBulk(content, dataContext());
+    }
     content.querySelector('[data-db-refresh]')?.addEventListener('click', loadRows);
     content.querySelector('[data-db-export]')?.addEventListener('click', exportCsv);
 
@@ -1049,7 +1229,7 @@
         const next = Number(button.dataset.page);
         if (Number.isFinite(next) && next >= 1) {
           page = next;
-          renderContent();
+          loadRows();
         }
       });
     });
@@ -1083,6 +1263,9 @@
     page = 1;
     rows = [];
     loadError = null;
+    selected.clear();
+    filters = {};
+    filterLabel = '';
     syncUrl();
     qsa('[data-db-table]', root).forEach((item) => {
       const active = item.dataset.dbTable === name;
@@ -1091,6 +1274,23 @@
     });
     if (tab === 'data') loadRows();
     else renderContent();
+  }
+
+  /**
+   * Follow a foreign key: `author_id = 6f2c…` becomes "show the profiles row
+   * with that id". The value is used as an exact filter rather than a search
+   * term, because a uuid is not a text column and a search would find nothing.
+   */
+  function jumpToForeignKey(button) {
+    const targetTable = button.dataset.dbFkTable;
+    const targetColumn = button.dataset.dbFkColumn;
+    const value = button.dataset.dbFkValue;
+    if (!targetTable || !targetColumn || !schema.byName[targetTable]) return;
+    selectTable(targetTable, 'data');
+    filters = { [targetColumn]: value };
+    filterLabel = `${targetColumn} = ${value}`;
+    page = 1;
+    loadRows();
   }
 
   // ------------------------------------------------------------------ entry
